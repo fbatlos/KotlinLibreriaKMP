@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import javax.net.ssl.SSLContext
 //Objeto api para usar en cualquier lugar
 object API {
-    private const val BASE_URL = "https://api-tfg.onrender.com/"
+    private const val BASE_URL = "https://api-tfg-libreria.onrender.com/"
 
     private val jsonConfig = Json {
         ignoreUnknownKeys = true
