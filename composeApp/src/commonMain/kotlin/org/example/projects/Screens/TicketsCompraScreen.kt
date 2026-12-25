@@ -20,15 +20,18 @@ import org.example.projects.BaseDeDatos.model.Compra
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
+import org.example.projects.Screens.CommonParts.ErrorDeCarga
 import org.example.projects.Screens.CommonParts.ListaConTitulo
-import org.example.projects.Screens.CommonParts.PantallaCargando
 import org.example.projects.Screens.CommonParts.PantallaConMenu
 import org.example.projects.Screens.CommonParts.PantallaMensaje
+import org.example.projects.Screens.CommonParts.SiluetaTarjeta
 import org.example.projects.Screens.CommonParts.Tarjeta
 import org.example.projects.Screens.DireccionFormulario.enUnaLinea
 import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.Utils.Utils
 import org.example.projects.ViewModel.*
+import org.example.projects.ViewModel.EstadoCarga
 import org.example.projects.theme.Espacio
 import org.example.projects.theme.formatPrecio
 
@@ -43,6 +46,7 @@ fun TicketCompraScreen(
     librosViewModel: LibrosViewModel
 ) {
     val pedidos by carritoViewModel.tickets.collectAsState()
+    val carga by carritoViewModel.cargaPedidos.estado.collectAsState()
     val libros by librosViewModel.libros.collectAsState()
 
     LaunchedEffect(Unit) { carritoViewModel.getTicketsCompra() }
@@ -50,7 +54,11 @@ fun TicketCompraScreen(
     PantallaConMenu(navController, authViewModel, carritoViewModel, uiViewModel, sharedViewModel) {
         val lista = pedidos
         when {
-            lista == null -> PantallaCargando()
+            lista == null && carga == EstadoCarga.ERROR -> ErrorDeCarga(onReintentar = { carritoViewModel.getTicketsCompra() })
+            lista == null -> ListaConTitulo("Mis pedidos") {
+                item { AvisoServidor(cargando = true) }
+                items(3) { SiluetaTarjeta() }
+            }
             lista.isEmpty() -> PantallaMensaje(
                 titulo = "Todavía no tienes pedidos",
                 texto = "Cuando compres un libro, lo verás aquí.",

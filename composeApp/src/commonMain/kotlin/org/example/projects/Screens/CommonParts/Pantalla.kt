@@ -72,7 +72,7 @@ fun PantallaConMenu(
 fun ListaConTitulo(titulo: String, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            modifier = Modifier.widthIn(max = ANCHO_LECTURA).fillMaxSize(),
+            modifier = Modifier.aparecer().widthIn(max = ANCHO_LECTURA).fillMaxSize(),
             contentPadding = PaddingValues(Espacio.l),
             verticalArrangement = Arrangement.spacedBy(Espacio.m)
         ) {
@@ -114,9 +114,4 @@ fun PantallaMensaje(
         )
         if (boton != null) BotonPrincipal(boton, onClick)
     }
-}
-
-@Composable
-fun PantallaCargando() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 }

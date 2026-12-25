@@ -1,43 +1,47 @@
 package org.example.projects.Screens
 
-import org.example.projects.Screens.CommonParts.BotonPrincipal
-import org.example.projects.Screens.CommonParts.Estrellas
-import org.example.projects.Screens.CommonParts.Tarjeta
-import org.example.projects.theme.formatValoracion
-import org.example.projects.theme.formatPrecio
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.actapp.componentes_login.ErrorDialog
+import java.time.LocalDateTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.TipoStock
 import org.example.projects.BaseDeDatos.model.Valoracion
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.BotonPrincipal
+import org.example.projects.Screens.CommonParts.Estrellas
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
-import org.example.projects.Utils.Utils
+import org.example.projects.Screens.CommonParts.SiluetaTarjeta
+import org.example.projects.Screens.CommonParts.Tarjeta
 import org.example.projects.Screens.LibrosMostrar.BotonFavorito
 import org.example.projects.Screens.LibrosMostrar.EstadoStock
 import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.Screens.LibrosMostrar.abrirLibro
 import org.example.projects.Screens.LibrosMostrar.cambiarFavorito
-import org.example.projects.theme.Espacio
+import org.example.projects.Utils.Utils
 import org.example.projects.ViewModel.*
-import java.time.LocalDateTime
+import org.example.projects.ViewModel.EstadoCarga
+import org.example.projects.theme.Espacio
+import org.example.projects.theme.formatPrecio
+import org.example.projects.theme.formatValoracion
 //Como mostrar una imagen en cada máquina
 @Composable
 expect fun ImagenLibroDetails(url: String?, contentDescription: String?, modifier: Modifier)
@@ -157,6 +161,15 @@ private fun DatosLibro(
     modifier: Modifier
 ) {
     val gris = MaterialTheme.colorScheme.onSurfaceVariant
+    var pulsaciones by remember(libro._id) { mutableStateOf(0) }
+    var anadido by remember(libro._id) { mutableStateOf(false) }
+    LaunchedEffect(libro._id, pulsaciones) {
+        if (pulsaciones > 0) {
+            anadido = true
+            delay(1_500)
+            anadido = false
+        }
+    }
     Column(modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
         Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
             Text(libro.titulo?.replace("+", " ") ?: "Sin título", style = MaterialTheme.typography.headlineLarge)
@@ -180,8 +193,11 @@ private fun DatosLibro(
             horizontalArrangement = Arrangement.spacedBy(Espacio.s)
         ) {
             BotonPrincipal(
-                texto = "Añadir a la cesta",
-                onClick = onCesta,
+                texto = if (anadido) "Añadido a la cesta" else "Añadir a la cesta",
+                onClick = {
+                    onCesta()
+                    pulsaciones++
+                },
                 modifier = Modifier.weight(1f, fill = false).widthIn(max = 320.dp).fillMaxWidth(),
                 enabled = libro.stock.tipo != TipoStock.AGOTADO
             )
@@ -204,6 +220,7 @@ private fun Opiniones(
     sharedViewModel: SharedViewModel
 ) {
     val valoraciones by librosViewModel.valoraciones.collectAsState()
+    val carga by librosViewModel.cargaValoraciones.estado.collectAsState()
     val usuario by authViewModel.username.collectAsState()
     val token by sharedViewModel.token.collectAsState()
     val lista = valoraciones.orEmpty().filter { it.libroid == libro._id }.sortedByDescending { it.fecha }
@@ -213,6 +230,17 @@ private fun Opiniones(
         verticalArrangement = Arrangement.spacedBy(Espacio.m)
     ) {
         Text("Opiniones", style = MaterialTheme.typography.titleLarge)
+        if (valoraciones == null) {
+            if (carga == EstadoCarga.ERROR) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("No hemos podido cargar las opiniones.")
+                    TextButton(onClick = { libro._id?.let { librosViewModel.fetchValoraciones(it) } }) { Text("Reintentar") }
+                }
+            } else {
+                SiluetaTarjeta()
+            }
+            return@Column
+        }
         if (token != null && lista.none { it.usuarioName == usuario }) {
             FormularioOpinion(cargando) { puntuacion, comentario ->
                 libro._id?.let {

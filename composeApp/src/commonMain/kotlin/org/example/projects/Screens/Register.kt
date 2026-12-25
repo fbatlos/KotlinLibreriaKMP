@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
 import org.example.projects.Screens.CommonParts.BotonPrincipal
 import org.example.projects.Screens.CommonParts.PantallaConMenu
 import org.example.projects.Screens.componentes_login.CustomPasswordField
@@ -84,6 +85,7 @@ fun RegisterScreen(
             )
             if (intentado && problema != null) Text(problema, color = MaterialTheme.colorScheme.error)
             BotonPrincipal("Crear cuenta", ::registrar, Modifier.fillMaxWidth(), cargando = cargando)
+            AvisoServidor(cargando)
             TextButton(onClick = { navController.navigateTo(AppRoutes.Login) }, modifier = Modifier.fillMaxWidth()) {
                 Text("¿Ya tienes cuenta? Inicia sesión")
             }

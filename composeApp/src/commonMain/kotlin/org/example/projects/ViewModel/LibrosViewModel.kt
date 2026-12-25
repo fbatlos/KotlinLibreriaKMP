@@ -5,12 +5,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.API
+import org.example.projects.BaseDeDatos.APIService
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.Valoracion
 
 class LibrosViewModel (
     private val uiStateViewModel: UiStateViewModel,
-    private val sharedViewModel: SharedViewModel
+    private val sharedViewModel: SharedViewModel,
+    private val api: APIService = API.apiService
 ) : ViewModel() {
     private val _libros = MutableStateFlow<List<Libro>>(emptyList())
     val libros: StateFlow<List<Libro>> = _libros
@@ -33,21 +35,21 @@ class LibrosViewModel (
     private val _valoraciones = MutableStateFlow<List<Valoracion>?>(null)
     val valoraciones: StateFlow<List<Valoracion>?> = _valoraciones
 
-
+    val cargaLibros = Carga(viewModelScope)
+    val cargaMisValoraciones = Carga(viewModelScope)
+    val cargaValoraciones = Carga(viewModelScope)
 
     fun fetchLibros() {
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch {
-            try {
-                val result = API.apiService.listarLibros(null, null)
-                _libros.value = result
-            } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al cargar libros: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
-            } finally {
-                uiStateViewModel.setLoading(false)
-            }
+        cargaLibros.lanzar(alFallar = { avisarSiHayDatos(_libros.value, it) }) {
+            _libros.value = api.listarLibros(null, null)
         }
+    }
+
+    /** With an empty screen the list shows the error itself, so the dialog is only for refreshes. */
+    private fun avisarSiHayDatos(datos: List<Any>?, error: Exception) {
+        if (datos.isNullOrEmpty()) return
+        uiStateViewModel.setTextError("No hemos podido actualizar los datos: ${error.message}")
+        uiStateViewModel.setShowDialog(true)
     }
 
     fun filtrarLibros(query: String) {
@@ -58,7 +60,7 @@ class LibrosViewModel (
         if (sharedViewModel.token.value != null) {
             viewModelScope.launch {
                 try {
-                    val favoritos = API.apiService.getLibrosfavoritos(sharedViewModel.token.value!!)
+                    val favoritos = api.getLibrosfavoritos(sharedViewModel.token.value!!)
                     _librosFavoritos.value = favoritos
                 } catch (e: Exception) {
                     uiStateViewModel.setTextError("Error al cargar libros: ${e.message}")
@@ -80,7 +82,7 @@ class LibrosViewModel (
          if (sharedViewModel.token.value != null) {
              viewModelScope.launch {
                  try {
-                     API.apiService.addLibroFavorito(sharedViewModel.token.value!!, idLibro)
+                     api.addLibroFavorito(sharedViewModel.token.value!!, idLibro)
                  } catch (e: Exception) {
                      uiStateViewModel.setTextError("Error al añadir libros favoritos: ${e.message}")
                      uiStateViewModel.setShowDialog(true)
@@ -94,7 +96,7 @@ class LibrosViewModel (
             viewModelScope.launch {
                 try {
 
-                    API.apiService.removeLibroFavorito(sharedViewModel.token.value!!, idLibro)
+                    api.removeLibroFavorito(sharedViewModel.token.value!!, idLibro)
                 } catch (e: Exception) {
                     uiStateViewModel.setTextError("Error al eliminar libros favoritos: ${e.message}")
                     uiStateViewModel.setShowDialog(true)
@@ -107,7 +109,7 @@ class LibrosViewModel (
         viewModelScope.launch { // Usa el viewModelScope de Moko-MVVM
             uiStateViewModel.setLoading(true)
             try {
-                val result = API.apiService.listarLibros(categoria = categoria, null)
+                val result = api.listarLibros(categoria = categoria, null)
                 _librosSugeridosCategorias.value = result
             } catch (e: Exception) {
                 uiStateViewModel.setTextError("Error al cargar libros: ${e.message}")
@@ -125,25 +127,17 @@ class LibrosViewModel (
 
 
      fun fetchValoraciones(idLibro: String) {
-         uiStateViewModel.setLoading(true)
-         viewModelScope.launch {
-             try {
-                 val valoraciones = API.apiService.getValoraciones(idLibro)
-                _valoraciones.value = valoraciones
-
-             } catch (e: Exception) {
-                 uiStateViewModel.setTextError("Error al obtener valoraciones: ${e.message}")
-                 uiStateViewModel.setShowDialog(true)
-             }
-         }
-         uiStateViewModel.setLoading(false)
+        if (_valoraciones.value?.any { it.libroid != idLibro } == true) _valoraciones.value = null
+        cargaValoraciones.lanzar(alFallar = { avisarSiHayDatos(_valoraciones.value, it) }) {
+            _valoraciones.value = api.getValoraciones(idLibro)
+        }
     }
 
     fun addValoracion(valoracion: Valoracion) {
         uiStateViewModel.setLoading(true)
         viewModelScope.launch {
             try {
-                API.apiService.addValoracion(valoracion, sharedViewModel.token.value!!)
+                api.addValoracion(valoracion, sharedViewModel.token.value!!)
 
                 _librosSelected.value?._id?.let {
                     fetchValoraciones(it)
@@ -164,24 +158,17 @@ class LibrosViewModel (
 
 
     fun getMisValoraciones(){
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch {
-            try {
-                _misValoraciones.value = API.apiService.getMisValoraciones(token = sharedViewModel.token.value!!)
-            } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al conseguir tus valoraciones: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
-            }
+        val token = sharedViewModel.token.value ?: return
+        cargaMisValoraciones.lanzar(alFallar = { avisarSiHayDatos(_misValoraciones.value, it) }) {
+            _misValoraciones.value = api.getMisValoraciones(token)
         }
-
-        uiStateViewModel.setLoading(false)
     }
 
     fun deleteMiValoracion(idValoracion: String){
         uiStateViewModel.setLoading(true)
         viewModelScope.launch {
             try {
-                API.apiService.removeValoracion(idValoracion,token = sharedViewModel.token.value!!)
+                api.removeValoracion(idValoracion,token = sharedViewModel.token.value!!)
                 getMisValoraciones()
             } catch (e: Exception) {
                 uiStateViewModel.setTextError("Error al añadir valoración: ${e.message}")

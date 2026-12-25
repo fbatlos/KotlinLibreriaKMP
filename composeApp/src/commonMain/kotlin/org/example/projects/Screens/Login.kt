@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
 import org.example.projects.Screens.CommonParts.BotonPrincipal
 import org.example.projects.Screens.CommonParts.PantallaConMenu
 import org.example.projects.Screens.componentes_login.CustomPasswordField
@@ -67,6 +68,7 @@ fun LoginScreen(
                 enabled = puedeEntrar,
                 cargando = cargando
             )
+            AvisoServidor(cargando)
             TextButton(onClick = { navController.navigateTo(AppRoutes.Registro) }, modifier = Modifier.fillMaxWidth()) {
                 Text("¿No tienes cuenta? Regístrate")
             }

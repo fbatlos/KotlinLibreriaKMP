@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,14 +37,20 @@ import com.example.actapp.componentes_login.ErrorDialog
 import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.TipoStock
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
+import org.example.projects.Screens.CommonParts.ErrorDeCarga
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
+import org.example.projects.Screens.CommonParts.PantallaMensaje
+import org.example.projects.Screens.CommonParts.SiluetaLibro
+import org.example.projects.Screens.CommonParts.aparecer
 import org.example.projects.Screens.LibrosMostrar.FiltroCatalogo
 import org.example.projects.Screens.LibrosMostrar.TarjetaLibro
 import org.example.projects.Screens.LibrosMostrar.abrirLibro
 import org.example.projects.Screens.LibrosMostrar.cambiarFavorito
 import org.example.projects.ViewModel.*
+import org.example.projects.ViewModel.EstadoCarga
 import org.example.projects.theme.Espacio
 
 //Pantalla de todos los libros con filtros
@@ -61,6 +66,7 @@ fun LibrosScreen(
     val textError by uiStateViewModel.textError.collectAsState()
     val showDialog by uiStateViewModel.showDialog.collectAsState()
     val libros by librosViewModel.libros.collectAsState()
+    val carga by librosViewModel.cargaLibros.estado.collectAsState()
     val favoritos by librosViewModel.librosFavoritos.collectAsState()
     val query by librosViewModel.query.collectAsState()
     val token by sharedViewModel.token.collectAsState()
@@ -90,10 +96,15 @@ fun LibrosScreen(
         }
     ) { paddingValues ->
         Box(Modifier.fillMaxSize().padding(paddingValues).testTag("libroListaScreen")) {
-            if (libros.isEmpty()) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("loadingIndicator"))
+            if (libros.isEmpty() && carga == EstadoCarga.CARGANDO) {
+                CatalogoCargando()
+            } else if (libros.isEmpty() && carga == EstadoCarga.ERROR) {
+                ErrorDeCarga(onReintentar = { librosViewModel.fetchLibros() })
+            } else if (libros.isEmpty()) {
+                PantallaMensaje("El catálogo está vacío", "Todavía no hay libros a la venta. Vuelve pronto.")
             } else {
                 LazyVerticalGrid(
+                    modifier = Modifier.aparecer(),
                     columns = GridCells.Adaptive(minSize = 156.dp),
                     contentPadding = PaddingValues(Espacio.m),
                     horizontalArrangement = Arrangement.spacedBy(Espacio.s),
@@ -102,10 +113,16 @@ fun LibrosScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         FiltrosCatalogo(filtro, categorias, visibles.size) { filtro = it }
                     }
-                    items(visibles) { libro ->
+                    if (visibles.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            PantallaMensaje("Sin resultados", "Prueba con otro título, autor o categoría.")
+                        }
+                    }
+                    items(visibles, key = { it._id ?: it.hashCode() }) { libro ->
                         val id = libro._id
                         TarjetaLibro(
                             libro = libro,
+                            modifier = Modifier.animateItem(),
                             onClick = { abrirLibro(libro, librosViewModel, navController) },
                             esFavorito = id in favoritos,
                             onFavorito = if (token == null || id == null) null
@@ -118,6 +135,26 @@ fun LibrosScreen(
                 ErrorDialog(textError = textError) { uiStateViewModel.setShowDialog(it) }
             }
         }
+    }
+}
+
+@Composable
+private fun CatalogoCargando() {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 156.dp),
+        modifier = Modifier.testTag("loadingIndicator"),
+        contentPadding = PaddingValues(Espacio.m),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+        verticalArrangement = Arrangement.spacedBy(Espacio.m),
+        userScrollEnabled = false
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(horizontal = Espacio.s), Arrangement.spacedBy(Espacio.m)) {
+                Text("Catálogo", style = MaterialTheme.typography.headlineMedium)
+                AvisoServidor(cargando = true)
+            }
+        }
+        items(12) { SiluetaLibro() }
     }
 }
 
@@ -170,7 +207,6 @@ private fun FiltrosCatalogo(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = when (resultados) {
-                    0 -> "Ningún libro coincide con la búsqueda"
                     1 -> "1 libro"
                     else -> "$resultados libros"
                 },

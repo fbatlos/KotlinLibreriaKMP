@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.API
+import org.example.projects.BaseDeDatos.APIService
 import org.example.projects.BaseDeDatos.ConfirmacionPago
 import org.example.projects.BaseDeDatos.model.Compra
 import org.example.projects.BaseDeDatos.model.ItemCompra
@@ -22,7 +23,8 @@ enum class EstadoPago { NINGUNO, ESPERANDO, CONFIRMADO }
 class CarritoViewModel(
     private val uiStateViewModel:UiStateViewModel,
     private val authViewModel: AuthViewModel,
-    private val sharedViewModel: SharedViewModel
+    private val sharedViewModel: SharedViewModel,
+    private val api: APIService = API.apiService
 ) : ViewModel() {
     private val _items = MutableStateFlow<List<ItemCompra>>(
         emptyList()
@@ -31,6 +33,7 @@ class CarritoViewModel(
 
     private val _tickets = MutableStateFlow<List<Compra>?>(null)
     val tickets: StateFlow<List<Compra>?> = _tickets
+    val cargaPedidos = Carga(viewModelScope)
 
     val cestaSize: StateFlow<Int> = _items.map { items ->
         items.sumOf { it.cantidad }
@@ -55,7 +58,7 @@ class CarritoViewModel(
         if (!sharedViewModel.token.value.isNullOrBlank()) {
             viewModelScope.launch {
                 try {
-                    API.apiService.addCesta(sharedViewModel.token.value!!, ItemCompra(libro, 1))
+                    api.addCesta(sharedViewModel.token.value!!, ItemCompra(libro, 1))
                 } catch (e: Exception) {
                     uiStateViewModel.setTextError("Error: ${e.message}")
                     uiStateViewModel.setShowDialog(true)
@@ -85,7 +88,7 @@ class CarritoViewModel(
         if (!sharedViewModel.token.value.isNullOrBlank()){
             viewModelScope.launch {
                 try {
-                    API.apiService.updateCesta(sharedViewModel.token.value!!, _items.value)
+                    api.updateCesta(sharedViewModel.token.value!!, _items.value)
                 } catch (e: Exception) {
                     uiStateViewModel.setTextError("Error: ${e.message}")
                     uiStateViewModel.setShowDialog(true)
@@ -102,7 +105,7 @@ class CarritoViewModel(
         if (!sharedViewModel.token.value.isNullOrBlank()) {
             viewModelScope.launch {
                 try {
-                    API.apiService.removeLibroCesta(sharedViewModel.token.value!!, libro._id!!)
+                    api.removeLibroCesta(sharedViewModel.token.value!!, libro._id!!)
                 } catch (e: Exception) {
                     uiStateViewModel.setTextError("Error: ${e.message}")
                     uiStateViewModel.setShowDialog(true)
@@ -119,12 +122,12 @@ class CarritoViewModel(
             uiStateViewModel.setLoading(true)
             var resultado = EstadoPago.NINGUNO
             try {
-                val session = API.apiService.checkout(compra, token)
+                val session = api.checkout(compra, token)
                 uiStateViewModel.setLoading(false)
                 _estadoPago.value = EstadoPago.ESPERANDO
                 openUrl(session.getValue("url"))
 
-                if (ConfirmacionPago(API.apiService).esperar(session.getValue("sessionId"), compra, token)) {
+                if (ConfirmacionPago(api).esperar(session.getValue("sessionId"), compra, token)) {
                     _items.value = emptyList()
                     resultado = EstadoPago.CONFIRMADO
                 } else {
@@ -155,24 +158,19 @@ class CarritoViewModel(
     }
 
     fun getTicketsCompra(){
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch {
-            try {
-                val response = API.apiService.getTicketCompra(token = sharedViewModel.token.value!!)
-                _tickets.value = response.sortedByDescending { it.fechaCompra }
-            } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al cargar los tickets: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
-            }
+        val token = sharedViewModel.token.value ?: return
+        cargaPedidos.lanzar(alFallar = {
+            if (!_tickets.value.isNullOrEmpty()) mostrarError("No hemos podido actualizar tus pedidos: ${it.message}")
+        }) {
+            _tickets.value = api.getTicketCompra(token).sortedByDescending { it.fechaCompra }
         }
-        uiStateViewModel.setLoading(false)
     }
 
     fun getCesta(){
         if ( !sharedViewModel.token.value.isNullOrBlank()) {
             viewModelScope.launch {
                 try {
-                    val response = API.apiService.getCesta(token = sharedViewModel.token.value!!)
+                    val response = api.getCesta(token = sharedViewModel.token.value!!)
                     when{
                         _items.value.isEmpty() -> {
                             _items.value = response
@@ -200,7 +198,7 @@ class CarritoViewModel(
         cancelarEsperaPago()
         cerrarAvisoPago()
         _items.value = emptyList()
-        _tickets.value = emptyList()
+        _tickets.value = null
     }
 
     val total: StateFlow<Double> = _items.map { items ->

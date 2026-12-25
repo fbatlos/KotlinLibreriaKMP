@@ -12,17 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import io.kamel.core.Resource
 import io.kamel.image.asyncPainterResource
+import org.example.projects.Screens.CommonParts.Silueta
+import org.example.projects.Screens.CommonParts.aparecer
 
 @Composable
 actual fun ImagenLibroDetails(url: String?, contentDescription: String?, modifier: Modifier) {
     // The box keeps its size while loading, so the page does not jump
     Box(modifier.background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
         when (val imagen = asyncPainterResource(url ?: "")) {
-            is Resource.Loading -> Unit
+            is Resource.Loading -> Silueta(Modifier.fillMaxSize())
             is Resource.Success -> Image(
                 painter = imagen.value,
                 contentDescription = contentDescription,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().aparecer(),
                 contentScale = ContentScale.Crop
             )
             is Resource.Failure -> Text("Sin portada", style = MaterialTheme.typography.labelSmall)

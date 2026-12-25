@@ -22,16 +22,19 @@ import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.Valoracion
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
+import org.example.projects.Screens.CommonParts.ErrorDeCarga
 import org.example.projects.Screens.CommonParts.Estrellas
 import org.example.projects.Screens.CommonParts.ListaConTitulo
-import org.example.projects.Screens.CommonParts.PantallaCargando
 import org.example.projects.Screens.CommonParts.PantallaConMenu
 import org.example.projects.Screens.CommonParts.PantallaMensaje
+import org.example.projects.Screens.CommonParts.SiluetaTarjeta
 import org.example.projects.Screens.CommonParts.Tarjeta
 import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.Screens.LibrosMostrar.abrirLibro
 import org.example.projects.Utils.Utils
 import org.example.projects.ViewModel.*
+import org.example.projects.ViewModel.EstadoCarga
 import org.example.projects.theme.Espacio
 
 //Pantalla de valoraciones para que el usuario pueda verlas y eliminarlas
@@ -45,6 +48,7 @@ fun MisValoracionesScreen(
     authViewModel: AuthViewModel
 ) {
     val valoraciones by librosViewModel.misValoraciones.collectAsState()
+    val carga by librosViewModel.cargaMisValoraciones.estado.collectAsState()
     val libros by librosViewModel.libros.collectAsState()
     var porEliminar by remember { mutableStateOf<Valoracion?>(null) }
 
@@ -53,7 +57,11 @@ fun MisValoracionesScreen(
     PantallaConMenu(navController, authViewModel, carritoViewModel, uiViewModel, sharedViewModel) {
         val lista = valoraciones
         when {
-            lista == null -> PantallaCargando()
+            lista == null && carga == EstadoCarga.ERROR -> ErrorDeCarga(onReintentar = { librosViewModel.getMisValoraciones() })
+            lista == null -> ListaConTitulo("Mis reseñas") {
+                item { AvisoServidor(cargando = true) }
+                items(3) { SiluetaTarjeta() }
+            }
             lista.isEmpty() -> PantallaMensaje(
                 titulo = "Todavía no has escrito reseñas",
                 texto = "Abre un libro que hayas leído y cuenta qué te pareció.",
