@@ -12,5 +12,6 @@ data class Valoracion(
     val usuarioName : String,
     val valoracion : Int,
     val comentario:String,
-    val fecha : String
+    val fecha : String,
+    val editada : Boolean = false
 )

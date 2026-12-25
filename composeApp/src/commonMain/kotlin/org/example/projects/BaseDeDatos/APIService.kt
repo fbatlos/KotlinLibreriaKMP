@@ -20,6 +20,7 @@ import org.example.projects.BaseDeDatos.model.ItemCompra
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.Ticket
 import org.example.projects.BaseDeDatos.model.Valoracion
+import org.example.projects.BaseDeDatos.DTO.ValoracionInsertDTO
 
 interface APIService {
     //Usuario
@@ -42,6 +43,7 @@ interface APIService {
     //Valoracion
     suspend fun getValoraciones(idLibro: String):List<Valoracion>
     suspend fun addValoracion(valoracion: Valoracion, token: String):String
+    suspend fun editValoracion(valoracionId: String, datos: ValoracionInsertDTO, token: String): Valoracion
     suspend fun removeValoracion(valoracionId:String, token: String):String
     suspend fun getMisValoraciones(token: String):List<Valoracion>
     //Cesta

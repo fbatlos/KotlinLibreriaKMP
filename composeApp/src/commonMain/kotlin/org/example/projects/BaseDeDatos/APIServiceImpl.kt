@@ -21,6 +21,7 @@ import org.example.projects.BaseDeDatos.model.ItemCompra
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.Ticket
 import org.example.projects.BaseDeDatos.model.Valoracion
+import org.example.projects.BaseDeDatos.DTO.ValoracionInsertDTO
 import java.net.URLEncoder
 
 class APIServiceImpl(private val client: HttpClient) : APIService {
@@ -259,6 +260,20 @@ class APIServiceImpl(private val client: HttpClient) : APIService {
             else -> throw ApiException(
                 "Error ${response.status.value}: ${response.body<ErrorResponse>().message}"
             )
+        }
+    }
+
+    override suspend fun editValoracion(valoracionId: String, datos: ValoracionInsertDTO, token: String): Valoracion {
+        val response = client.put("valoracion/$valoracionId") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+            contentType(ContentType.Application.Json)
+            setBody(datos)
+        }
+
+        return when (response.status) {
+            HttpStatusCode.OK -> response.body()
+            HttpStatusCode.Unauthorized -> throw AuthException("Token inválido")
+            else -> throw ApiException(response.body<ErrorResponse>().message)
         }
     }
 

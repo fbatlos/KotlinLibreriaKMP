@@ -1,15 +1,16 @@
 package org.example.projects.Screens
 
+import org.example.projects.Screens.CommonParts.fechaOpinion
+import org.example.projects.Screens.CommonParts.ResumenEstrellas
+import org.example.projects.Screens.CommonParts.FormularioOpinion
+import org.example.projects.Screens.CommonParts.EliminarOpinion
+import org.example.projects.Screens.CommonParts.EditarOpinion
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -116,6 +117,7 @@ fun LibroDetailScreen(
                 cargando = isLoading,
                 librosViewModel = librosViewModel,
                 authViewModel = authViewModel,
+                carritoViewModel = carritoViewModel,
                 sharedViewModel = sharedViewModel
             )
         }
@@ -210,20 +212,30 @@ private fun DatosLibro(
         )
     }
 }
-/** Reviews of the book and, with a session, the form to add one. */
+/** Summary, form for buyers and reviews of the book. */
 @Composable
 private fun Opiniones(
     libro: Libro,
     cargando: Boolean,
     librosViewModel: LibrosViewModel,
     authViewModel: AuthViewModel,
+    carritoViewModel: CarritoViewModel,
     sharedViewModel: SharedViewModel
 ) {
     val valoraciones by librosViewModel.valoraciones.collectAsState()
     val carga by librosViewModel.cargaValoraciones.estado.collectAsState()
     val usuario by authViewModel.username.collectAsState()
     val token by sharedViewModel.token.collectAsState()
-    val lista = valoraciones.orEmpty().filter { it.libroid == libro._id }.sortedByDescending { it.fecha }
+    val compras by carritoViewModel.tickets.collectAsState()
+    val cargaCompras by carritoViewModel.cargaPedidos.estado.collectAsState()
+    var orden by remember { mutableStateOf(OrdenOpiniones.RECIENTES) }
+    var porEditar by remember { mutableStateOf<Valoracion?>(null) }
+    var porEliminar by remember { mutableStateOf<Valoracion?>(null) }
+
+    LaunchedEffect(token, libro._id) { if (token != null) carritoViewModel.getTicketsCompra() }
+
+    val lista = valoraciones.orEmpty().filter { it.libroid == libro._id }
+    val sesion = usuario.takeIf { token != null }
 
     Column(
         modifier = Modifier.padding(horizontal = Espacio.l).widthIn(max = 720.dp).fillMaxWidth(),
@@ -241,76 +253,84 @@ private fun Opiniones(
             }
             return@Column
         }
-        if (token != null && lista.none { it.usuarioName == usuario }) {
-            FormularioOpinion(cargando) { puntuacion, comentario ->
+        val resumen = resumir(lista)
+        if (resumen != null) {
+            ResumenEstrellas(resumen)
+        } else {
+            Text("Todavía no hay opiniones.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when (permisoOpinar(sesion, libro._id, lista, compras, cargaCompras == EstadoCarga.ERROR)) {
+            PermisoOpinar.PUEDE -> FormularioOpinion(cargando) { puntuacion, comentario ->
                 libro._id?.let {
                     librosViewModel.addValoracion(
                         Valoracion(null, it, usuario, puntuacion, comentario, LocalDateTime.now().toString())
                     )
                 }
             }
+            PermisoOpinar.SIN_COMPRAR -> AvisoOpinar("Podrás opinar cuando lo compres.")
+            PermisoOpinar.SIN_SESION -> AvisoOpinar("Inicia sesión para opinar sobre los libros que hayas comprado.")
+            PermisoOpinar.COMPROBANDO, PermisoOpinar.YA_OPINO -> Unit
         }
-        if (lista.isEmpty()) {
-            Text(
-                text = if (token == null) "Todavía no hay opiniones. Inicia sesión para escribir la primera."
-                else "Todavía no hay opiniones. Escribe la primera.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        lista.forEach { OpinionLibro(it) }
-    }
-}
-
-private const val LONGITUD_COMENTARIO = 4
-
-@Composable
-private fun FormularioOpinion(cargando: Boolean, onEnviar: (Int, String) -> Unit) {
-    var puntuacion by remember { mutableStateOf(0) }
-    var comentario by remember { mutableStateOf("") }
-
-    Tarjeta {
-        Text("¿Qué te ha parecido?", style = MaterialTheme.typography.titleMedium)
-        Row {
-            for (i in 1..5) {
-                IconButton(onClick = { puntuacion = i }) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = "Dar $i de 5 estrellas",
-                        tint = if (i <= puntuacion) MaterialTheme.colorScheme.tertiary
-                        else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(32.dp)
-                    )
+        if (lista.size > 1) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Espacio.s)
+            ) {
+                OrdenOpiniones.entries.forEach {
+                    FilterChip(selected = it == orden, onClick = { orden = it }, label = { Text(it.texto) })
                 }
             }
         }
-        OutlinedTextField(
-            value = comentario,
-            onValueChange = { comentario = it },
-            label = { Text("Tu opinión") },
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().height(120.dp)
-        )
-        BotonPrincipal(
-            texto = "Publicar opinión",
-            onClick = { onEnviar(puntuacion, comentario.trim()) },
-            enabled = puntuacion > 0 && comentario.trim().length >= LONGITUD_COMENTARIO,
-            cargando = cargando
-        )
+        ordenar(lista, orden).forEach { opinion ->
+            OpinionLibro(
+                valoracion = opinion,
+                esMia = opinion.usuarioName == sesion,
+                onEditar = { porEditar = opinion },
+                onEliminar = { porEliminar = opinion }
+            )
+        }
+    }
+
+    porEditar?.let { opinion ->
+        EditarOpinion(opinion, cargando, onCerrar = { porEditar = null }) { nota, comentario ->
+            opinion._id?.let { librosViewModel.editValoracion(it, nota, comentario) { porEditar = null } }
+        }
+    }
+    porEliminar?.let { opinion ->
+        EliminarOpinion(onCerrar = { porEliminar = null }) {
+            opinion._id?.let { librosViewModel.deleteMiValoracion(it) }
+            porEliminar = null
+        }
     }
 }
 
 @Composable
-private fun OpinionLibro(valoracion: Valoracion) {
+private fun AvisoOpinar(texto: String) {
+    Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun OpinionLibro(valoracion: Valoracion, esMia: Boolean, onEditar: () -> Unit, onEliminar: () -> Unit) {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(valoracion.usuarioName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = Utils.formatearFecha(valoracion.fecha),
+                text = if (esMia) "Tu opinión" else valoracion.usuarioName,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = fechaOpinion(valoracion),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Estrellas(valoracion.valoracion)
         Text(valoracion.comentario, style = MaterialTheme.typography.bodyLarge)
+        if (esMia) {
+            Row {
+                TextButton(onClick = onEditar) { Text("Editar") }
+                TextButton(onClick = onEliminar) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            }
+        }
     }
 }
