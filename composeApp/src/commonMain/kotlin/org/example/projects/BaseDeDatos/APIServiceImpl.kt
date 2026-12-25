@@ -405,14 +405,13 @@ class APIServiceImpl(private val client: HttpClient) : APIService {
     }
 
     override suspend fun obtenerEstadoPago(sessionId: String,token: String): Map<String, String> {
-        val response = client.post("/compra/estado/$sessionId"){
+        val response = client.get("/compra/estado/$sessionId"){
             header(HttpHeaders.Authorization, "Bearer $token")
         }
 
         return when (response.status) {
             HttpStatusCode.OK -> response.body()
-            HttpStatusCode.InternalServerError -> throw ApiException("Error ${response.body<ErrorResponse>().message}, ${response.body<String>()}")
-            HttpStatusCode.Unauthorized -> throw ApiException("Error ${response.body<ErrorResponse>().message}") //No debería saltar nunca
+            HttpStatusCode.Unauthorized -> throw AuthException("Token inválido")
             else -> throw ApiException(
                 "Error ${response.status.value}: ${response.body<ErrorResponse>().message}"
             )

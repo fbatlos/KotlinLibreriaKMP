@@ -68,6 +68,7 @@ fun CarritoScreen(
     val libros by librosViewModel.libros.collectAsState()
 
     val isLoading by uiViewModel.isLoading.collectAsState()
+    val estadoPago by carritoViewModel.estadoPago.collectAsState()
     val showDialogError by uiViewModel.showDialog.collectAsState()
     val textError by uiViewModel.textError.collectAsState()
 
@@ -116,6 +117,27 @@ fun CarritoScreen(
                             strokeWidth = 2.dp
                         )
                     }
+                }
+
+                estadoPago == EstadoPago.ESPERANDO -> {
+                    AvisoPago(
+                        titulo = "Esperando el pago",
+                        texto = "Termina el pago en el navegador. El pedido se confirmará aquí solo.",
+                        boton = "Dejar de esperar",
+                        onClick = { carritoViewModel.cancelarEsperaPago() }
+                    )
+                }
+
+                estadoPago == EstadoPago.CONFIRMADO && items.isEmpty() -> {
+                    AvisoPago(
+                        titulo = "Pedido confirmado",
+                        texto = "Hemos recibido tu pago. Tienes el pedido en tus compras.",
+                        boton = "Volver al inicio",
+                        onClick = {
+                            carritoViewModel.cerrarAvisoPago()
+                            navController.navigateTo(AppRoutes.Inicio)
+                        }
+                    )
                 }
 
                 items.isEmpty() -> {
@@ -246,6 +268,23 @@ fun CarritoScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AvisoPago(titulo: String, texto: String, boton: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = titulo, style = MaterialTheme.typography.h6)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = texto, style = MaterialTheme.typography.body1)
+        Spacer(modifier = Modifier.height(16.dp))
+        TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = AppColors.primary)) {
+            Text(boton)
+        }
     }
 }
 

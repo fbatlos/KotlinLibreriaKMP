@@ -72,6 +72,12 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
         }
 
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation("io.ktor:ktor-client-mock:2.3.5")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+        }
+
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)

@@ -31,7 +31,9 @@ object API {
             }
 
             install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
+                // The free server can take about two minutes to wake up
+                requestTimeoutMillis = 150_000
+                socketTimeoutMillis = 150_000
                 connectTimeoutMillis = 30_000
             }
 
