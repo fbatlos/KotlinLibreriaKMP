@@ -1,5 +1,8 @@
 ﻿package org.example.projects.Screens
 
+import org.example.projects.Screens.CommonParts.BotonPrincipal
+import org.example.projects.theme.formatValoracion
+import org.example.projects.theme.formatPrecio
 import AppColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -138,8 +141,8 @@ fun LibroDetailScreen(
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = (librosSelected?.valoracionMedia?.toString() + " ⭐") ,
-                    fontSize = 25.sp,
+                    text = formatValoracion(librosSelected?.valoracionMedia) ?: "Sin opiniones todavía",
+                    style = MaterialTheme.typography.h6,
                     color = AppColors.primary,
                     fontWeight = FontWeight.Bold
                 )
@@ -166,7 +169,7 @@ fun LibroDetailScreen(
                     )
 
                     Text(
-                        text = "${librosSelected?.precio?.toString() ?: "N/A"} ${librosSelected?.moneda ?: ""}",
+                        text = formatPrecio(librosSelected?.precio, librosSelected?.moneda),
                         style = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold),
                         color = AppColors.primary
                     )
@@ -182,7 +185,8 @@ fun LibroDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                Button(
+                BotonPrincipal(
+                    texto = "Añadir a la cesta",
                     onClick = {
                         carritoViewModel.agregarLibro(
                             Utils.castearLibroToLibroDTO(
@@ -190,21 +194,9 @@ fun LibroDetailScreen(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        backgroundColor = AppColors.primary,
-                        contentColor = AppColors.white
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = librosSelected?.stock?.tipo != TipoStock.AGOTADO
-                ) {
-                    Text(
-                        "Añadir a la cesta",
-                        style = MaterialTheme.typography.button.copy(fontSize = 16.sp)
-                    )
-                }
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -329,7 +321,7 @@ fun LibroSugeridoItem(libro: Libro,librosViewModel:LibrosViewModel, onClick: () 
                 )
 
                 Text(
-                    text = "${libro.precio?.toString() ?: ""} ${libro.moneda ?: ""}",
+                    text = formatPrecio(libro.precio, libro.moneda),
                     style = MaterialTheme.typography.caption.copy(
                         color = AppColors.primary,
                         fontWeight = FontWeight.Bold
@@ -367,20 +359,22 @@ fun LibroSugeridoItem(libro: Libro,librosViewModel:LibrosViewModel, onClick: () 
         }
 
         // Valoración media justo al lado arriba izquierda
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 5.dp)
-                .offset(x = (6).dp, y = (-6).dp)
-                .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = libro.valoracionMedia.toString() + " ⭐",
-                fontSize = 11.sp,
-                color = AppColors.primary,
-                fontWeight = FontWeight.Bold
-            )
+        formatValoracion(libro.valoracionMedia)?.let { valoracion ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 5.dp)
+                    .offset(x = (6).dp, y = (-6).dp)
+                    .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = valoracion,
+                    fontSize = 11.sp,
+                    color = AppColors.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

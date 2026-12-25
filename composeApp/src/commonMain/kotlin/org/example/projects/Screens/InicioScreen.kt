@@ -96,7 +96,7 @@ fun InicioScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(AppColors.white)
+                .background(AppColors.silver)
                 .padding(16.dp)
         ) {
             // Sección de bienvenida o inicio sesión

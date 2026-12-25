@@ -1,5 +1,6 @@
 package org.example.projects.Screens
 
+import org.example.projects.theme.formatPrecio
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -216,7 +217,7 @@ fun TicketCard(compra: Compra, sumaCompra: Double,onClick: () -> Unit) {
 
                 Text(
                     modifier = Modifier.padding(start = 20.dp),
-                    text = String.format("%.2f", sumaCompra) + " €",
+                    text = formatPrecio(sumaCompra),
                     color = AppColors.primary,
                     style = MaterialTheme.typography.h6
                 )
@@ -262,7 +263,7 @@ fun LibroCompraItem(libro:Libro ,itemCompra: ItemCompra) {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = String.format("%.2f", ((libro.precio?.times(itemCompra.cantidad)))) + "€",
+            text = formatPrecio(libro.precio?.times(itemCompra.cantidad), libro.moneda),
             style = MaterialTheme.typography.body2,
             color = AppColors.primary,
             maxLines = 2

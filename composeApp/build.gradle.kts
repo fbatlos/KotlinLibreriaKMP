@@ -21,7 +21,9 @@ kotlin {
     jvm("desktop")
     
     sourceSets {
-        val desktopMain by getting
+        val desktopMain by getting {
+            resources.srcDir("src/commonMain/fuentes")
+        }
 
         androidMain.dependencies {
             implementation(compose.preview)
@@ -55,6 +57,7 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material)
+            implementation(compose.material3)
             implementation(compose.ui)
 
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
@@ -106,6 +109,9 @@ kotlin {
 android {
     namespace = "org.example.projects"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+
+    // Same font files for desktop and Android
+    sourceSets["main"].res.srcDir("src/commonMain/fuentes")
 
     defaultConfig {
         applicationId = "org.example.projects"

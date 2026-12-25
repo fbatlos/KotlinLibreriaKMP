@@ -1,5 +1,6 @@
 package org.example.projects.Screens.AdminScreens
 
+import org.example.projects.theme.formatPrecio
 import AppColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -275,7 +276,7 @@ fun LibroCard(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${libro.precio} ${libro.moneda}",
+                            text = formatPrecio(libro.precio, libro.moneda),
                             style = MaterialTheme.typography.subtitle1,
                             color = AppColors.primary,
                             modifier = Modifier.padding(end = 8.dp)
