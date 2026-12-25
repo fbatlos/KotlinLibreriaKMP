@@ -1,26 +1,25 @@
 package org.example.projects.Screens
 
-import AppColors
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Button
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,10 +33,16 @@ import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.BotonPrincipal
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
+import org.example.projects.Screens.LibrosMostrar.PortadaLibro
+import org.example.projects.Screens.LibrosMostrar.TarjetaLibro
+import org.example.projects.Screens.LibrosMostrar.abrirLibro
 import org.example.projects.ViewModel.*
+import org.example.projects.theme.Espacio
+
 //Pantalla de inicio, aparecen libros sugeridos por categorias aleatorias, una selecionada y valoraciones altas.
 @Composable
 fun InicioScreen(
@@ -51,18 +56,16 @@ fun InicioScreen(
 ) {
     val libros by librosViewModel.libros.collectAsState()
     val librosFavoritos by librosViewModel.librosFavoritos.collectAsState()
-
-    val usuarioLogueado = sharedViewModel.token.value != null
+    val token by sharedViewModel.token.collectAsState()
+    val usuarioLogueado = token != null
 
     val showDialog by uiViewModel.showDialog.collectAsState()
-    val isLoading by uiViewModel.isLoading.collectAsState()
     val textError by uiViewModel.textError.collectAsState()
 
     val recomendaciones by inicioViewModel.recomendaciones.collectAsState()
-    val librosCategoriaAleatoria by inicioViewModel.librosCategoria.collectAsState()
-    val categoriaName by inicioViewModel.categoriaSeleccionada.collectAsState()
-    val librosMejorValorados by inicioViewModel.librosMejorValorados.collectAsState()
-
+    val librosCategoria by inicioViewModel.librosCategoria.collectAsState()
+    val categoria by inicioViewModel.categoriaSeleccionada.collectAsState()
+    val mejorValorados by inicioViewModel.librosMejorValorados.collectAsState()
 
     LaunchedEffect(Unit) {
         librosViewModel.loadFavoritos()
@@ -77,203 +80,125 @@ fun InicioScreen(
         }
     }
 
-
     LayoutPrincipal(
         headerContent = { drawerState, scope ->
             HeaderConHamburguesa(
                 onMenuClick = { scope.launch { drawerState.open() } },
                 onSearch = {},
-                onSearchClick = {},
                 authViewModel = authViewModel,
                 navController = navController,
                 carritoViewModel = carritoViewModel
             )
         },
         drawerContent = { drawerState ->
-            MenuBurger(drawerState, navController, uiViewModel, authViewModel,sharedViewModel)
+            MenuBurger(drawerState, navController, uiViewModel, authViewModel, sharedViewModel)
         }
-    ) {
+    ) { paddingValues ->
+        val abrir = { libro: Libro -> abrirLibro(libro, librosViewModel, navController) }
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppColors.silver)
-                .padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding = PaddingValues(vertical = Espacio.l),
+            verticalArrangement = Arrangement.spacedBy(Espacio.l)
         ) {
-            // Sección de bienvenida o inicio sesión
             item {
-                if (!usuarioLogueado) {
-                    Card(
-                        backgroundColor = AppColors.primary,
-                        shape = RoundedCornerShape(12.dp),
-                        elevation = 4.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp)
-                        ) {
-                            Text(
-                                text = "¡Bienvenido!",
-                                style = MaterialTheme.typography.h6,
-                                color = AppColors.white
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Inicia sesión para disfrutar de recomendaciones personalizadas y más.",
-                                style = MaterialTheme.typography.body2,
-                                color = AppColors.white
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                modifier = Modifier.testTag("botonScreenInicio"),
-                                onClick = { navController.navigateTo(AppRoutes.Login) },
-                                colors = ButtonDefaults.buttonColors(
-                                    backgroundColor = AppColors.warning
-                                )
-                            ) {
-                                Text("Iniciar Sesión", color = AppColors.primary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Título recomendaciones
-            item {
-                Text(
-                    text = "Recomendaciones para ti",
-                    style = MaterialTheme.typography.h6,
-                    color = AppColors.primary,
-                    modifier = Modifier.padding(vertical = 12.dp)
+                Bienvenida(
+                    portadas = recomendaciones.orEmpty().take(3),
+                    usuarioLogueado = usuarioLogueado,
+                    onCatalogo = { navController.navigateTo(AppRoutes.LibroLista) },
+                    onIniciarSesion = { navController.navigateTo(AppRoutes.Login) }
                 )
             }
-
-            // Libros recomendados
-            item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                ) {
-                    println(isLoading)
-                    println(recomendaciones.isNullOrEmpty())
-                    if (isLoading || recomendaciones.isNullOrEmpty()) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp).align(Alignment.Center),
-                            color = AppColors.primary,
-                            strokeWidth = 4.dp
-                        )
-                    } else {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(recomendaciones!!) { libro ->
-                                LibroSugeridoItem(
-                                    libro = libro,
-                                    librosViewModel = librosViewModel,
-                                    onClick = {
-                                        librosViewModel.putLibroSelected(libro)
-                                        librosViewModel.fetchValoraciones(libro._id!!)
-                                        navController.navigateTo(AppRoutes.LibroDetalles)
-                                    }
-                                )
-                            }
-                        }
+            if (libros.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(Espacio.xl), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
                 }
-            }
-
-            // Destacados
-            item {
-                Text(
-                    text = "Destacados de ${categoriaName ?: ""} ",
-                    style = MaterialTheme.typography.h6,
-                    color = AppColors.primary,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
-            }
-
-            // Libros recomendados de categorias
-            item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                ) {
-                    if (isLoading || librosCategoriaAleatoria.isNullOrEmpty()) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp).align(Alignment.Center),
-                            color = AppColors.primary,
-                            strokeWidth = 4.dp
-                        )
-                    } else {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(librosCategoriaAleatoria!!) { libro ->
-                                LibroSugeridoItem(
-                                    libro = libro,
-                                    librosViewModel = librosViewModel,
-                                    onClick = {
-                                        librosViewModel.putLibroSelected(libro)
-                                        librosViewModel.fetchValoraciones(libro._id!!)
-                                        navController.navigateTo(AppRoutes.LibroDetalles)
-                                    }
-                                )
-                            }
-                        }
-                    }
+            } else {
+                item {
+                    SeccionLibros(
+                        if (usuarioLogueado) "Recomendaciones para ti" else "Nuestra selección", recomendaciones, abrir
+                    )
                 }
+                item { SeccionLibros("Destacados de ${categoria.orEmpty()}", librosCategoria, abrir) }
+                item { SeccionLibros("Los mejor valorados", mejorValorados, abrir) }
             }
-
-
-            // Destacados
-            item {
-                Text(
-                    text = "Libros mejor valorados ",
-                    style = MaterialTheme.typography.h6,
-                    color = AppColors.primary,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
-            }
-
-            // Libros recomendados de categorias
-            item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                ) {
-                    println(isLoading)
-                    println(librosMejorValorados.isNullOrEmpty())
-                    if (isLoading || librosMejorValorados.isNullOrEmpty()) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp).align(Alignment.Center),
-                            color = AppColors.primary,
-                            strokeWidth = 4.dp
-                        )
-                    } else {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(librosMejorValorados!!) { libro ->
-                                LibroSugeridoItem(
-                                    libro = libro,
-                                    librosViewModel = librosViewModel,
-                                    onClick = {
-                                        librosViewModel.putLibroSelected(libro)
-                                        librosViewModel.fetchValoraciones(libro._id!!)
-                                        navController.navigateTo(AppRoutes.LibroDetalles)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
         }
         if (showDialog) {
-            ErrorDialog(textError = textError) {
-                uiViewModel.setShowDialog(it)
+            ErrorDialog(textError = textError) { uiViewModel.setShowDialog(it) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Bienvenida(
+    portadas: List<Libro>,
+    usuarioLogueado: Boolean,
+    onCatalogo: () -> Unit,
+    onIniciarSesion: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.l),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        BoxWithConstraints {
+            val conPortadas = maxWidth >= 640.dp
+            Row(
+                modifier = Modifier.padding(if (conPortadas) Espacio.xl else Espacio.l),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Espacio.l)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
+                    Text("Encuentra tu próxima lectura", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        text = if (usuarioLogueado) "Clásicos escogidos según lo que te gusta."
+                        else "Clásicos para descubrir o releer. Inicia sesión para guardar favoritos.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                        BotonPrincipal("Ver el catálogo", onClick = onCatalogo)
+                        if (!usuarioLogueado) {
+                            OutlinedButton(
+                                onClick = onIniciarSesion,
+                                modifier = Modifier.testTag("botonScreenInicio"),
+                                shape = MaterialTheme.shapes.medium,
+                                contentPadding = PaddingValues(horizontal = Espacio.l, vertical = 14.dp)
+                            ) {
+                                Text("Iniciar sesión")
+                            }
+                        }
+                    }
+                }
+                if (conPortadas) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
+                        portadas.forEach { PortadaLibro(it, Modifier.width(104.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Row of books with a title. It hides itself when there is nothing to show. */
+@Composable
+fun SeccionLibros(titulo: String, libros: List<Libro>?, onLibro: (Libro) -> Unit) {
+    if (libros.isNullOrEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        Text(
+            text = titulo,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Espacio.l)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Espacio.m),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.s)
+        ) {
+            items(libros) { libro ->
+                TarjetaLibro(libro, onClick = { onLibro(libro) }, modifier = Modifier.width(168.dp))
             }
         }
     }

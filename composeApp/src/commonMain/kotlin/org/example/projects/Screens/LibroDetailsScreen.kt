@@ -1,17 +1,14 @@
-﻿package org.example.projects.Screens
+package org.example.projects.Screens
 
 import org.example.projects.Screens.CommonParts.BotonPrincipal
 import org.example.projects.theme.formatValoracion
 import org.example.projects.theme.formatPrecio
 import AppColors
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
@@ -21,11 +18,8 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,12 +28,19 @@ import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.TipoStock
 import org.example.projects.BaseDeDatos.model.Valoracion
-import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
 import org.example.projects.Utils.Utils
+import androidx.compose.material3.MaterialTheme as M3
+import androidx.compose.material3.Text as Text3
+import org.example.projects.Screens.LibrosMostrar.BotonFavorito
+import org.example.projects.Screens.LibrosMostrar.EstadoStock
+import org.example.projects.Screens.LibrosMostrar.PortadaLibro
+import org.example.projects.Screens.LibrosMostrar.abrirLibro
+import org.example.projects.Screens.LibrosMostrar.cambiarFavorito
+import org.example.projects.theme.Espacio
 import org.example.projects.ViewModel.*
 import java.time.LocalDateTime
 //Como mostrar una imagen en cada máquina
@@ -62,6 +63,9 @@ fun LibroDetailScreen(
     val showDialog by uiViewModel.showDialog.collectAsState()
     val textError by uiViewModel.textError.collectAsState()
 
+    val favoritos by librosViewModel.librosFavoritos.collectAsState()
+    val token by sharedViewModel.token.collectAsState()
+
     LaunchedEffect(librosSelected?.categorias) {
         librosSelected?.categorias?.firstOrNull()?.let { categoria ->
             librosViewModel.getLibrosByCategorias(categoria.replace("³", "").replace("+", " "))
@@ -80,302 +84,119 @@ fun LibroDetailScreen(
             )
         },
         drawerContent = { drawerState ->
-            MenuBurger(drawerState, navController,uiViewModel, authViewModel,sharedViewModel)
+            MenuBurger(drawerState, navController, uiViewModel, authViewModel, sharedViewModel)
         }
     ) { paddingValues ->
+        val libro = librosSelected ?: return@LayoutPrincipal
+        val id = libro._id
+        val sugeridos = remember(librosSugeridos, id) { librosSugeridos.filter { it._id != id }.shuffled().take(8) }
+        val scroll = rememberScrollState()
+
+        LaunchedEffect(id) {
+            scroll.scrollTo(0)
+            id?.let { librosViewModel.fetchValoraciones(it) }
+        }
+
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(paddingValues)
-                .background(AppColors.silver)
+            modifier = Modifier.fillMaxSize().padding(paddingValues).verticalScroll(scroll)
+                .padding(vertical = Espacio.l),
+            verticalArrangement = Arrangement.spacedBy(Espacio.xl)
         ) {
-            // Imagen con proporción ajustada para no deformar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.65f)
-                    .background(AppColors.white, RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                    .shadow(6.dp, RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                ImagenLibroDetails(
-                    url = librosSelected?.imagen,
-                    contentDescription = librosSelected?.titulo,
-                    modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .height(500.dp)
-                        .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                )
-
-                librosSelected?.stock?.tipo?.let { estado ->
-                    Box(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .background(
-                                color = when (estado) {
-                                    TipoStock.DISPONIBLE -> AppColors.success.copy(alpha = 0.85f)
-                                    TipoStock.PREVENTA -> AppColors.warning.copy(alpha = 0.85f)
-                                    TipoStock.AGOTADO -> AppColors.error.copy(alpha = 0.85f)
-                                    else -> AppColors.primary.copy(alpha = 0.85f)
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .align(Alignment.TopStart)
-                    ) {
-                        Text(
-                            text = estado.toString(),
-                            color = AppColors.white,
-                            style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                    }
-                }
+            FichaLibro(
+                libro = libro,
+                esFavorito = id in favoritos,
+                onFavorito = if (token == null || id == null) null
+                else { add -> cambiarFavorito(add, librosViewModel, id) },
+                onCesta = { carritoViewModel.agregarLibro(Utils.castearLibroToLibroDTO(libro)) }
+            )
+            SeccionLibros("También te puede gustar", sugeridos) {
+                abrirLibro(it, librosViewModel, navController)
             }
+            RatingComentario(
+                libroSelected = libro,
+                isLoading = isLoading,
+                librosViewModel = librosViewModel,
+                authViewModel = authViewModel,
+                sharedViewModel = sharedViewModel
+            )
+        }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 10.dp)
-                    .offset(x = (6).dp, y = (-6).dp)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = formatValoracion(librosSelected?.valoracionMedia) ?: "Sin opiniones todavía",
-                    style = MaterialTheme.typography.h6,
-                    color = AppColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
+        if (showDialog) {
+            ErrorDialog(textError = textError) { uiViewModel.setShowDialog(it) }
+        }
+    }
+}
+
+/** Cover beside the details on wide windows, above them on phones. */
+@Composable
+private fun FichaLibro(
+    libro: Libro,
+    esFavorito: Boolean,
+    onFavorito: ((Boolean) -> Unit)?,
+    onCesta: () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Espacio.l)) {
+        if (maxWidth >= 600.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Espacio.xl)) {
+                PortadaLibro(libro, Modifier.width(260.dp))
+                DatosLibro(libro, esFavorito, onFavorito, onCesta, Modifier.weight(1f))
             }
-
-            // Contenido principal
+        } else {
             Column(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .fillMaxWidth()
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Espacio.l)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = librosSelected?.titulo?.replace("+", " ") ?: "Sin título",
-                        style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.ExtraBold),
-                        color = AppColors.black,
-                        modifier = Modifier.weight(0.75f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Text(
-                        text = formatPrecio(librosSelected?.precio, librosSelected?.moneda),
-                        style = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold),
-                        color = AppColors.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                librosSelected?.autores.takeIf { it?.isNotEmpty() == true }?.let { autores ->
-                    Text(
-                        text = autores.joinToString(", ").replace("+", " "),
-                        style = MaterialTheme.typography.subtitle2.copy(color = AppColors.grey)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-
-                BotonPrincipal(
-                    texto = "Añadir a la cesta",
-                    onClick = {
-                        carritoViewModel.agregarLibro(
-                            Utils.castearLibroToLibroDTO(
-                                librosSelected ?: throw Exception("No se puede añadir un libro no existente.")
-                            )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = librosSelected?.stock?.tipo != TipoStock.AGOTADO
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "Descripción",
-                    style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
-                    color = AppColors.black,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                Text(
-                    text = librosSelected?.descripcion?.replace("+", " ") ?: "No hay descripción disponible",
-                    style = MaterialTheme.typography.body2.copy(color = AppColors.darkGrey),
-                    lineHeight = 20.sp
-                )
-
-                Divider(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 40.dp, bottom = 40.dp)
-                    ,
-                    color = AppColors.primary,
-                    thickness = 2.dp
-                )
-
-                librosSelected?.categorias.takeIf { it?.isNotEmpty() == true }?.let { categorias ->
-                    Text(
-                        text = "Te interesan estas categorías...",
-                        style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
-                        color = AppColors.black,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    LazyHorizontalGrid(
-                        rows = GridCells.Fixed(1),
-                        modifier = Modifier
-                            .height(250.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(librosSugeridos.shuffled().take(6)) { libro ->
-                            LibroSugeridoItem(
-                                libro = libro,
-                                librosViewModel = librosViewModel,
-                                onClick = {
-                                    librosViewModel.putLibroSelected(libro)
-                                    librosViewModel.fetchValoraciones(libro._id!!)
-                                    navController.navigateTo(AppRoutes.LibroDetalles)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Divider(
-                    modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 40.dp, bottom = 20.dp)
-                    ,
-                    color = AppColors.primary,
-                    thickness = 2.dp
-                )
-
-                RatingComentario(
-                    libroSelected = librosSelected,
-                    isLoading = isLoading,
-                    librosViewModel = librosViewModel,
-                    authViewModel = authViewModel,
-                    sharedViewModel = sharedViewModel
-                )
-            }
-
-            if (showDialog) {
-                ErrorDialog(textError = textError) {
-                    uiViewModel.setShowDialog(it)
-                }
+                PortadaLibro(libro, Modifier.width(200.dp))
+                DatosLibro(libro, esFavorito, onFavorito, onCesta, Modifier.fillMaxWidth())
             }
         }
     }
 }
-//Listado de libros sugeridos por su categoria
+
 @Composable
-fun LibroSugeridoItem(libro: Libro,librosViewModel:LibrosViewModel, onClick: () -> Unit) {
-
-    Box(
-        Modifier
-            .width(200.dp)
-            .height(250.dp)
-            .padding(5.dp)
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxSize()
-                .shadow(2.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(130.dp)
-                    .clickable(onClick = onClick),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                ImagenLibroDetails(
-                    url = libro.imagen,
-                    contentDescription = libro.titulo,
-                    modifier = Modifier
-                        .size(width = 130.dp, height = 180.dp)
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = libro.titulo?.replace("+", " ") ?: "",
-                    style = MaterialTheme.typography.caption.copy(color = AppColors.black),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp)
-                )
-
-                Text(
-                    text = formatPrecio(libro.precio, libro.moneda),
-                    style = MaterialTheme.typography.caption.copy(
-                        color = AppColors.primary,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp)
-                )
-            }
+private fun DatosLibro(
+    libro: Libro,
+    esFavorito: Boolean,
+    onFavorito: ((Boolean) -> Unit)?,
+    onCesta: () -> Unit,
+    modifier: Modifier
+) {
+    val gris = M3.colorScheme.onSurfaceVariant
+    Column(modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
+            Text3(libro.titulo?.replace("+", " ") ?: "Sin título", style = M3.typography.headlineLarge)
+            Text3(libro.autores.joinToString(", ").replace("+", " "), style = M3.typography.titleMedium, color = gris)
+            Text3(libro.categorias.joinToString(" · "), style = M3.typography.bodyMedium, color = gris)
         }
-
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = (-6).dp, y = 6.dp)
-                .background(
-                    color = when (libro.stock.tipo) {
-                        TipoStock.DISPONIBLE -> AppColors.primary
-                        TipoStock.AGOTADO -> AppColors.error
-                        TipoStock.PREVENTA -> AppColors.warning
-                    },
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
+        Text3(
+            text = formatValoracion(libro.valoracionMedia) ?: "Sin opiniones todavía",
+            style = M3.typography.titleMedium,
+            color = if (formatValoracion(libro.valoracionMedia) == null) gris else M3.colorScheme.tertiary
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.m)
         ) {
-            Text(
-                text = when (libro.stock.tipo) {
-                    TipoStock.DISPONIBLE -> "S"
-                    TipoStock.AGOTADO -> "X"
-                    TipoStock.PREVENTA -> "P"
-                },
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+            Text3(formatPrecio(libro.precio, libro.moneda), style = M3.typography.headlineMedium)
+            EstadoStock(libro)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.s)
+        ) {
+            BotonPrincipal(
+                texto = "Añadir a la cesta",
+                onClick = onCesta,
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = 320.dp).fillMaxWidth(),
+                enabled = libro.stock.tipo != TipoStock.AGOTADO
             )
+            if (onFavorito != null) BotonFavorito(esFavorito, onFavorito)
         }
-
-        // Valoración media justo al lado arriba izquierda
-        formatValoracion(libro.valoracionMedia)?.let { valoracion ->
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 5.dp)
-                    .offset(x = (6).dp, y = (-6).dp)
-                    .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = valoracion,
-                    fontSize = 11.sp,
-                    color = AppColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        Text3(
+            text = libro.descripcion?.replace("+", " ") ?: "No hay descripción disponible",
+            style = M3.typography.bodyLarge,
+            modifier = Modifier.padding(top = Espacio.s)
+        )
     }
 }
 //Valoración  del libro
@@ -394,14 +215,8 @@ fun RatingComentario(
     val valoraciones by librosViewModel.valoraciones.collectAsState()
     val userName by authViewModel.username.collectAsState()
 
-    Column(modifier = Modifier.padding(16.dp)) {
-        Text(
-            text = "Califica el producto",
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
-            color = AppColors.black
-        )
+    Column(modifier = Modifier.padding(horizontal = Espacio.l).widthIn(max = 720.dp)) {
+        Text3("Opiniones", style = M3.typography.titleLarge, modifier = Modifier.padding(bottom = Espacio.s))
         if (sharedViewModel.token.value != null && valoraciones?.none { it.usuarioName == userName } ?: true) {
             Row {
                 for (i in 1..5) {
@@ -492,7 +307,7 @@ fun RatingComentario(
             }
 
             valoraciones!!.isEmpty() -> {
-                Text("El libro no tiene comentarios", color = AppColors.primary)
+                Text("Todavía no hay opiniones de este libro", color = AppColors.grey)
             }
 
             else -> {
@@ -503,7 +318,6 @@ fun RatingComentario(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    librosViewModel.fetchValoraciones(libroSelected?._id!!)
                     items(valoraciones!!.sortedByDescending { it.fecha }) { valoracion ->
                         ValoracionesForm(
                             valoracion = valoracion

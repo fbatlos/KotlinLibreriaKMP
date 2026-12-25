@@ -44,7 +44,10 @@ class InicioViewModel (
 
     fun getLibrosMejorValorados(libros: List<Libro>){
         if (libros.isNotEmpty()){
-            _librosMejorValorados.value = libros.sortedByDescending { it.valoracionMedia }.take(8)
+            _librosMejorValorados.value = libros
+                .filter { (it.valoracionMedia ?: 0.0) > 0.0 }
+                .sortedByDescending { it.valoracionMedia }
+                .take(8)
         }
     }
 

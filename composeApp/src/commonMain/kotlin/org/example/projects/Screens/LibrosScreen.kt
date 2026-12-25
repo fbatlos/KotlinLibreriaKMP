@@ -1,37 +1,54 @@
 package org.example.projects.Screens
 
-import AppColors
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.actapp.componentes_login.ErrorDialog
-import kotlinx.coroutines.*
-import org.example.projects.BaseDeDatos.model.Libro
+import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.TipoStock
-import org.example.projects.BaseDeDatos.model.Valoracion
 import org.example.projects.NavController.Navegator
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
+import org.example.projects.Screens.LibrosMostrar.FiltroCatalogo
 import org.example.projects.Screens.LibrosMostrar.TarjetaLibro
-import org.example.projects.ViewModel.UiStateViewModel
-import org.example.projects.ViewModel.LibrosViewModel
-import org.example.projects.ViewModel.AuthViewModel
+import org.example.projects.Screens.LibrosMostrar.abrirLibro
+import org.example.projects.Screens.LibrosMostrar.cambiarFavorito
 import org.example.projects.ViewModel.*
+import org.example.projects.theme.Espacio
 
-//Pantalla de todos los libros con filtros si fue
+//Pantalla de todos los libros con filtros
 @Composable
 fun LibrosScreen(
     navController: Navegator,
@@ -41,322 +58,160 @@ fun LibrosScreen(
     carritoViewModel: CarritoViewModel,
     sharedViewModel: SharedViewModel
 ) {
-    val isLoading by uiStateViewModel.isLoading.collectAsState()
     val textError by uiStateViewModel.textError.collectAsState()
     val showDialog by uiStateViewModel.showDialog.collectAsState()
-    val allLibros by librosViewModel.libros.collectAsState() // Todos los libros
+    val libros by librosViewModel.libros.collectAsState()
+    val favoritos by librosViewModel.librosFavoritos.collectAsState()
     val query by librosViewModel.query.collectAsState()
-    librosViewModel.filtrarLibros("")
-    val librosFavoritos by librosViewModel.librosFavoritos.collectAsState()
+    val token by sharedViewModel.token.collectAsState()
 
-    var tipoStockFiltro by remember { mutableStateOf<TipoStock?>(null) }
-    var categoriaFiltro by remember { mutableStateOf<String?>(null) }
+    var filtro by remember { mutableStateOf(FiltroCatalogo()) }
+    val categorias = remember(libros) { libros.flatMap { it.categorias }.distinct().sorted() }
+    val visibles = remember(libros, filtro, query) { filtro.copy(texto = query.trim()).aplicar(libros) }
 
-    val categoriasDisponibles by remember {
-        derivedStateOf {
-            allLibros.flatMap { it.categorias }.distinct()
-        }
-    }
-
-    var precioMinFiltro by remember { mutableStateOf<Double?>(null) }
-    var precioMaxFiltro by remember { mutableStateOf<Double?>(null) }
-
-
-    val filteredLibros by remember {
-        derivedStateOf {
-            allLibros.filter { libro ->
-                val coincideBusqueda = query.isEmpty() || libro.titulo!!.contains(query, ignoreCase = true) ||
-                        libro.autores.any { it.contains(query, ignoreCase = true) } ||
-                        libro.categorias.any { it.contains(query, ignoreCase = true) } ||
-                        libro.isbn13!!.contains(query, ignoreCase = true)
-
-                val coincideStock = tipoStockFiltro == null || libro.stock.tipo == tipoStockFiltro
-                val coincideCategoria = categoriaFiltro == null || libro.categorias.contains(categoriaFiltro)
-                val coincidePrecioMin = precioMinFiltro == null || (libro.precio ?: 0.0) >= precioMinFiltro!!
-                val coincidePrecioMax = precioMaxFiltro == null || (libro.precio ?: 0.0) <= precioMaxFiltro!!
-
-                coincideBusqueda && coincideStock && coincideCategoria && coincidePrecioMin && coincidePrecioMax
-            }
-        }
-    }
-
-    if (allLibros.isEmpty()){
-        librosViewModel.fetchLibros()
-    }
-    if (librosFavoritos.isEmpty()){
-        librosViewModel.loadFavoritos()
+    LaunchedEffect(Unit) {
+        librosViewModel.filtrarLibros("")
+        if (libros.isEmpty()) librosViewModel.fetchLibros()
+        if (favoritos.isEmpty()) librosViewModel.loadFavoritos()
     }
 
     LayoutPrincipal(
-        headerContent = { drawerState,scope ->
+        headerContent = { drawerState, scope ->
             HeaderConHamburguesa(
                 onMenuClick = { scope.launch { drawerState.open() } },
-                onSearch = { query -> librosViewModel.filtrarLibros(query) },
-                onSearchClick = {},
+                onSearch = { librosViewModel.filtrarLibros(it) },
                 navController = navController,
                 authViewModel = authViewModel,
                 carritoViewModel = carritoViewModel
             )
         },
-        drawerContent = {drawerState->
-            MenuBurger(drawerState,navController, uiStateViewModel,authViewModel,sharedViewModel = sharedViewModel)
+        drawerContent = { drawerState ->
+            MenuBurger(drawerState, navController, uiStateViewModel, authViewModel, sharedViewModel)
         }
-    ) {paddingValues ->
-        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            FiltrarLibros(
-                tipoStockFiltro = tipoStockFiltro,
-                onSelectedTipoStock = { tipoStockFiltro = it },
-                precioMinFiltro = precioMinFiltro,
-                addPrecioMin = { precioMinFiltro = it.toDoubleOrNull() },
-                precioMaxFiltro = precioMaxFiltro,
-                addPrecioMax = { precioMaxFiltro = it.toDoubleOrNull() },
-                categoriaFiltro = categoriaFiltro,
-                categoriasDisponibles = categoriasDisponibles,
-                onSelectedCategoria = { categoriaFiltro = it }
-            )
-            Box(modifier = Modifier.fillMaxSize().testTag("libroListaScreen")) {
-                if (isLoading || allLibros.isEmpty()) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center).testTag("loadingIndicator"),
-                        color = AppColors.primary
-                    )
-                }
-                else if(filteredLibros.isEmpty() && (tipoStockFiltro != null || categoriaFiltro != null || precioMaxFiltro != null || precioMinFiltro != null)){
-                    Text(
-                        text = "No se encontraron resultados",
-                        color = AppColors.error,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                else {
-                    LibrosGrid(
-                        libros = filteredLibros,
-                        librosViewModel = librosViewModel,
-                        uiStateViewModel = uiStateViewModel,
-                        textError = if (filteredLibros.isEmpty() && query.isNotEmpty()) "No se encontraron resultados" else textError,
-                        navigator = navController
-                    )
-                }
-
-                if (showDialog) {
-                    ErrorDialog(textError = textError) {
-                        uiStateViewModel.setShowDialog(it)
+    ) { paddingValues ->
+        Box(Modifier.fillMaxSize().padding(paddingValues).testTag("libroListaScreen")) {
+            if (libros.isEmpty()) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("loadingIndicator"))
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 156.dp),
+                    contentPadding = PaddingValues(Espacio.m),
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+                    verticalArrangement = Arrangement.spacedBy(Espacio.m)
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        FiltrosCatalogo(filtro, categorias, visibles.size) { filtro = it }
+                    }
+                    items(visibles) { libro ->
+                        val id = libro._id
+                        TarjetaLibro(
+                            libro = libro,
+                            onClick = { abrirLibro(libro, librosViewModel, navController) },
+                            esFavorito = id in favoritos,
+                            onFavorito = if (token == null || id == null) null
+                            else { add -> cambiarFavorito(add, librosViewModel, id) }
+                        )
                     }
                 }
+            }
+            if (showDialog) {
+                ErrorDialog(textError = textError) { uiStateViewModel.setShowDialog(it) }
             }
         }
     }
 }
-//Muestra todos los libros
+
+private val nombresStock = listOf(
+    TipoStock.DISPONIBLE to "En stock",
+    TipoStock.PREVENTA to "Preventa",
+    TipoStock.AGOTADO to "Agotado"
+)
+
 @Composable
-fun LibrosGrid(libros: List<Libro>,librosViewModel: LibrosViewModel,uiStateViewModel: UiStateViewModel,textError: String, navigator: Navegator) {
+private fun FiltrosCatalogo(
+    filtro: FiltroCatalogo,
+    categorias: List<String>,
+    resultados: Int,
+    onCambio: (FiltroCatalogo) -> Unit
+) {
+    // Changing it empties the price fields when the filters are cleared
+    var limpiezas by remember { mutableStateOf(0) }
 
-    val librosFavoritos by librosViewModel.librosFavoritos.collectAsState()
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (libros.isNullOrEmpty()) {
+    Column(Modifier.padding(horizontal = Espacio.s), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        Text("Catálogo", style = MaterialTheme.typography.headlineMedium)
+        FilaDeslizable {
+            FilterChip(
+                selected = filtro.categoria == null,
+                onClick = { onCambio(filtro.copy(categoria = null)) },
+                label = { Text("Todas") }
+            )
+            categorias.forEach { categoria ->
+                FilterChip(
+                    selected = filtro.categoria == categoria,
+                    onClick = { onCambio(filtro.copy(categoria = categoria.takeIf { it != filtro.categoria })) },
+                    label = { Text(categoria) }
+                )
+            }
+        }
+        FilaDeslizable {
+            nombresStock.forEach { (tipo, nombre) ->
+                FilterChip(
+                    selected = filtro.stock == tipo,
+                    onClick = { onCambio(filtro.copy(stock = tipo.takeIf { it != filtro.stock })) },
+                    label = { Text(nombre) }
+                )
+            }
+            CampoPrecio("Desde €", limpiezas) { onCambio(filtro.copy(precioMin = it)) }
+            CampoPrecio("Hasta €", limpiezas) { onCambio(filtro.copy(precioMax = it)) }
+        }
+        if (filtro.precioMin != null && filtro.precioMax != null && filtro.precioMin > filtro.precioMax) {
+            Text("El precio mínimo no puede ser mayor que el máximo", color = MaterialTheme.colorScheme.error)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = textError,
-                color = AppColors.error,
-                modifier = Modifier.align(Alignment.Center)
+                text = when (resultados) {
+                    0 -> "Ningún libro coincide con la búsqueda"
+                    1 -> "1 libro"
+                    else -> "$resultados libros"
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else {
-            LazyVerticalGrid(columns = GridCells.Fixed(3)) {
-                items(libros) { libro ->
-                    TarjetaLibro(
-                        libro = libro,
-                        onFavoritoClick = { add -> cambiarListaFavoritos(add, librosViewModel, libro._id!!) },
-                        librosFavoritos = librosFavoritos,
-                        librosViewModel = librosViewModel,
-                        navController = navigator
-                    )
-                }
+            if (filtro != FiltroCatalogo()) {
+                TextButton(onClick = {
+                    limpiezas++
+                    onCambio(FiltroCatalogo())
+                }) { Text("Quitar filtros") }
             }
         }
-        uiStateViewModel.setLoading(false)
     }
 }
-//Apartados de filtros para los libros
+
 @Composable
-fun FiltrarLibros(
-    tipoStockFiltro: TipoStock?,
-    onSelectedTipoStock: (TipoStock?) -> Unit,
-    categoriaFiltro: String?,
-    categoriasDisponibles: List<String>,
-    onSelectedCategoria: (String?) -> Unit,
-    precioMinFiltro: Double?,
-    addPrecioMin: (String) -> Unit,
-    precioMaxFiltro: Double?,
-    addPrecioMax: (String) -> Unit
-) {
-    var minPrecioText by remember { mutableStateOf(precioMinFiltro?.toString() ?: "") }
-    var maxPrecioText by remember { mutableStateOf(precioMaxFiltro?.toString() ?: "") }
-
-    var errorPrecio by remember { mutableStateOf("") }
-
-
-    LazyRow(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 12.dp),
+private fun FilaDeslizable(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
         verticalAlignment = Alignment.CenterVertically
-    ) {
-        item {
-            FiltroTipoStock(tipoStockFiltro, onSelected = onSelectedTipoStock)
-        }
-
-        item {
-            FiltroCategoria(categoriaFiltro, categoriasDisponibles, onSelectedCategoria)
-        }
-
-        item {
-            OutlinedTextField(
-                value = minPrecioText,
-                onValueChange = {
-                    if (it.isEmpty() || it.matches(Regex("^\\d*\\.?\\d{0,2}\$"))) {
-                        minPrecioText = it
-                        addPrecioMin(it)
-                    }
-                },
-                label = { Text("Min €", color = AppColors.primary) },
-                modifier = Modifier.width(100.dp).height(60.dp).padding(start = 10.dp, end = 10.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                isError = errorPrecio.isNotEmpty(),
-                shape = RoundedCornerShape(16.dp),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    focusedBorderColor = AppColors.primary,
-                    unfocusedBorderColor = AppColors.primary.copy(alpha = 0.6f),
-                    cursorColor = AppColors.primary,
-                    textColor = AppColors.primary,
-                    errorBorderColor = MaterialTheme.colors.error
-                ),
-                textStyle = MaterialTheme.typography.body1.copy(color = AppColors.primary)
-            )
-        }
-
-        item {
-            OutlinedTextField(
-                value = maxPrecioText,
-                onValueChange = {
-                    if (it.isEmpty() || it.matches(Regex("^\\d*\\.?\\d{0,2}\$"))) {
-                        maxPrecioText = it
-                        addPrecioMax(it)
-                    }
-                },
-                label = { Text("Max €" , color = AppColors.primary) },
-                modifier = Modifier.width(100.dp).height(60.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    focusedBorderColor = AppColors.primary,
-                    unfocusedBorderColor = AppColors.primary.copy(alpha = 0.6f),
-                    cursorColor = AppColors.primary,
-                    textColor = AppColors.primary
-                ),
-                textStyle = MaterialTheme.typography.body1.copy(color = AppColors.primary)
-            )
-        }
-    }
-
-    if (minPrecioText.toDoubleOrNull() != null && maxPrecioText.toDoubleOrNull() != null &&
-        minPrecioText.toDouble() > maxPrecioText.toDouble()) {
-        Text(
-            "El precio mínimo no puede ser mayor que el máximo",
-            color = AppColors.error,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-        )
-    }
-
+    ) { content() }
 }
 
-//Filtro de los tipos de Stock
+private val formatoPrecio = Regex("^\\d*[.,]?\\d{0,2}$")
+
 @Composable
-fun FiltroTipoStock(selectedTipo: TipoStock?, onSelected:(TipoStock?) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        Button(
-            modifier = Modifier.height(50.dp).padding(end = 10.dp),
-            onClick = { expanded = true },
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = AppColors.primary,
-                contentColor = AppColors.white
-        ),
-        shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(selectedTipo?.name ?: "Stock")
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            DropdownMenuItem(onClick = {
-                onSelected(null)
-                expanded = false
-            }) { Text("Todos") }
-            TipoStock.values().forEach { tipo ->
-                DropdownMenuItem(onClick = {
-                    onSelected(tipo)
-                    expanded = false
-                }) {
-                    Text(tipo.name)
-                }
+private fun CampoPrecio(etiqueta: String, limpiezas: Int, onPrecio: (Double?) -> Unit) {
+    var texto by remember(limpiezas) { mutableStateOf("") }
+    OutlinedTextField(
+        value = texto,
+        onValueChange = {
+            if (it.matches(formatoPrecio)) {
+                texto = it
+                onPrecio(it.replace(',', '.').toDoubleOrNull())
             }
-        }
-    }
-}
-
-//Filtro de las categorias
-@Composable
-fun FiltroCategoria(
-    selectedCategoria: String?,
-    categoriasDisponibles: List<String>,
-    onSelected: (String?) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        Button(
-            modifier = Modifier.height(50.dp),
-            onClick = { expanded = true },
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = AppColors.primary,
-                contentColor = AppColors.white
-            ),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(selectedCategoria ?: "Categoría")
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            DropdownMenuItem(onClick = {
-                onSelected(null)
-                expanded = false
-            }) { Text("Todas") }
-
-            categoriasDisponibles.distinct().forEach { categoria ->
-                DropdownMenuItem(onClick = {
-                    onSelected(categoria)
-                    expanded = false
-                }) {
-                    Text(categoria)
-                }
-            }
-        }
-    }
-}
-
-//Cambia la lista de favoritos
-fun cambiarListaFavoritos(add: Boolean, viewModel: LibrosViewModel, idLibro: String) {
-    if (add) {
-        viewModel.addLibroFavorito(idLibro)
-    } else {
-        viewModel.removeLibroFavorito(idLibro)
-    }
-    viewModel.updateFavoritos(add, idLibro)
+        },
+        label = { Text(etiqueta) },
+        modifier = Modifier.width(112.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        singleLine = true,
+        shape = MaterialTheme.shapes.medium
+    )
 }

@@ -7,7 +7,10 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.res.useResource
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navigator
 import org.example.projects.Screens.AdminScreens.CompraAdminScreen
@@ -48,7 +51,12 @@ fun main() = application {
     val ticketDudaAdminViewModel = remember { TicketDudaAdminViewModel(uiStateViewModel,sharedViewModel) }
 
 
-    Window(onCloseRequest = ::exitApplication, title = "LeafRead" , icon = BitmapPainter(useResource("logo_libreria.png", ::loadImageBitmap))) {
+    Window(
+        onCloseRequest = ::exitApplication,
+        state = rememberWindowState(size = DpSize(1200.dp, 800.dp)),
+        title = "LeafRead",
+        icon = BitmapPainter(useResource("logo_libreria.png", ::loadImageBitmap))
+    ) {
         LeafReadTheme {
             when (val currentScreen = navigator.getCurrentRoute()) {
                 is AppRoutes.Login -> LoginScreen(

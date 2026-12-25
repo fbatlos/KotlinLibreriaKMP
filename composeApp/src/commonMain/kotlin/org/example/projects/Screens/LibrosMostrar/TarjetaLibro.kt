@@ -1,163 +1,140 @@
-﻿package org.example.projects.Screens.LibrosMostrar
+package org.example.projects.Screens.LibrosMostrar
 
-import org.example.projects.theme.formatValoracion
-import org.example.projects.theme.formatPrecio
-import AppColors
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.example.projects.BaseDeDatos.model.Libro
-import org.example.projects.BaseDeDatos.model.TipoStock.AGOTADO
-import org.example.projects.BaseDeDatos.model.TipoStock.DISPONIBLE
-import org.example.projects.BaseDeDatos.model.TipoStock.PREVENTA
+import org.example.projects.BaseDeDatos.model.TipoStock
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
-import org.example.projects.ViewModel.*
+import org.example.projects.Screens.ImagenLibroDetails
+import org.example.projects.ViewModel.LibrosViewModel
+import org.example.projects.theme.Espacio
+import org.example.projects.theme.formatPrecio
+import org.example.projects.theme.formatValoracion
+import org.example.projects.theme.textoStock
+
 //Muestra la imagen desde la url
 @Composable
 expect fun ImagenDesdeUrl(libro: Libro, modifier: Modifier = Modifier)
 
-//Tarjeta de libro para mantener un formato
+private const val PROPORCION_PORTADA = 2f / 3f
+
+/** Cover of a book, always with the same shape so that lists stay aligned. */
+@Composable
+fun PortadaLibro(libro: Libro, modifier: Modifier = Modifier) {
+    ImagenLibroDetails(
+        url = libro.imagen,
+        contentDescription = "Portada de ${libro.titulo.orEmpty()}",
+        modifier = modifier.aspectRatio(PROPORCION_PORTADA).clip(MaterialTheme.shapes.small)
+    )
+}
+
+/** Book card used in every list. Without [onFavorito] the heart is not shown. */
 @Composable
 fun TarjetaLibro(
     libro: Libro,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onFavoritoClick: (Boolean) -> Unit,
-    librosFavoritos: List<String>,
-    librosViewModel: LibrosViewModel,
-    navController: Navegator
+    esFavorito: Boolean = false,
+    onFavorito: ((Boolean) -> Unit)? = null
 ) {
-    val esFavorito = librosFavoritos.contains(libro._id)
-
-    LaunchedEffect(libro._id) {
-        librosViewModel.fetchValoraciones(libro._id!!)
-    }
-
-    Box(
-        modifier = modifier
-            .width(110.dp)
-            .height(230.dp)
-            .padding(6.dp)
+    Column(
+        modifier = modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(Espacio.s),
+        verticalArrangement = Arrangement.spacedBy(Espacio.xs)
     ) {
-        // Card principal
-        Card(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable {
-                    librosViewModel.putLibroSelected(libro)
-                    navController.navigateTo(AppRoutes.LibroDetalles)
-                },
-            shape = RoundedCornerShape(12.dp),
-            elevation = 4.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Imagen
-                ImagenDesdeUrl(
-                    libro = libro,
-                    modifier = Modifier
-                        .fillMaxWidth(0.5f)
-                        .height(90.dp)
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                )
-
-                // Botón favorito
-                IconButton(
-                    onClick = { onFavoritoClick(!esFavorito) },
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(26.dp)
-                        .background(Color.White.copy(alpha = 0.7f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorito",
-                        tint = if (esFavorito) Color.Red else Color.Gray
-                    )
-                }
-
-                // Título
-                Text(
-                    text = libro.titulo ?: "Sin título",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-
-                // Precio
-                Text(
-                    text = formatPrecio(libro.precio, libro.moneda),
-                    fontSize = 13.sp,
-                    color = Color.DarkGray,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+        Box {
+            PortadaLibro(libro, Modifier.fillMaxWidth())
+            if (onFavorito != null) {
+                BotonFavorito(esFavorito, onFavorito, Modifier.align(Alignment.TopEnd).padding(Espacio.s))
             }
         }
-
-        // Circulito de stock arriba a la derecha
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = (-6).dp, y = 6.dp)
-                .background(
-                    color = when (libro.stock.tipo) {
-                        DISPONIBLE -> AppColors.primary
-                        AGOTADO -> AppColors.error
-                        PREVENTA -> AppColors.warning
-                    },
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
+        Text(
+            text = libro.titulo ?: "Sin título",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = Espacio.xs)
+        )
+        Text(
+            text = libro.autores.joinToString(", "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                text = when (libro.stock.tipo) {
-                    DISPONIBLE -> "S"
-                    AGOTADO -> "X"
-                    PREVENTA -> "P"
-                },
-                color = Color.White,
-                fontSize = 12.sp,
+                text = formatPrecio(libro.precio, libro.moneda),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-        }
-
-        // Valoración media justo al lado arriba izquierda
-        formatValoracion(libro.valoracionMedia)?.let { valoracion ->
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 5.dp)
-                    .offset(x = (6).dp, y = (-6).dp)
-                    .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = valoracion,
-                    fontSize = 11.sp,
-                    color = AppColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
+            formatValoracion(libro.valoracionMedia)?.let {
+                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
             }
         }
+        EstadoStock(libro)
     }
+}
+
+@Composable
+fun EstadoStock(libro: Libro, modifier: Modifier = Modifier) {
+    Text(
+        text = textoStock(libro.stock),
+        style = MaterialTheme.typography.labelMedium,
+        color = when (libro.stock.tipo) {
+            TipoStock.DISPONIBLE -> MaterialTheme.colorScheme.primary
+            TipoStock.AGOTADO -> MaterialTheme.colorScheme.error
+            TipoStock.PREVENTA -> MaterialTheme.colorScheme.tertiary
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun BotonFavorito(esFavorito: Boolean, onCambio: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+        IconButton(onClick = { onCambio(!esFavorito) }, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (esFavorito) "Quitar de favoritos" else "Añadir a favoritos",
+                tint = if (esFavorito) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+fun abrirLibro(libro: Libro, librosViewModel: LibrosViewModel, navController: Navegator) {
+    librosViewModel.putLibroSelected(libro)
+    navController.navigateTo(AppRoutes.LibroDetalles)
+}
+
+fun cambiarFavorito(add: Boolean, viewModel: LibrosViewModel, idLibro: String) {
+    if (add) viewModel.addLibroFavorito(idLibro) else viewModel.removeLibroFavorito(idLibro)
+    viewModel.updateFavoritos(add, idLibro)
 }
