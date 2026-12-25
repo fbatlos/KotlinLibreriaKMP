@@ -1,13 +1,13 @@
 package org.example.projects.Screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -33,14 +32,20 @@ import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.AvisoServidor
 import org.example.projects.Screens.CommonParts.BotonPrincipal
+import org.example.projects.Screens.CommonParts.ErrorDeCarga
 import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
 import org.example.projects.Screens.CommonParts.LayoutPrincipal
 import org.example.projects.Screens.CommonParts.MenuBurger
+import org.example.projects.Screens.CommonParts.Silueta
+import org.example.projects.Screens.CommonParts.SiluetaSeccion
+import org.example.projects.Screens.CommonParts.aparecer
 import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.Screens.LibrosMostrar.TarjetaLibro
 import org.example.projects.Screens.LibrosMostrar.abrirLibro
 import org.example.projects.ViewModel.*
+import org.example.projects.ViewModel.EstadoCarga
 import org.example.projects.theme.Espacio
 
 //Pantalla de inicio, aparecen libros sugeridos por categorias aleatorias, una selecionada y valoraciones altas.
@@ -55,6 +60,7 @@ fun InicioScreen(
     inicioViewModel: InicioViewModel
 ) {
     val libros by librosViewModel.libros.collectAsState()
+    val carga by librosViewModel.cargaLibros.estado.collectAsState()
     val librosFavoritos by librosViewModel.librosFavoritos.collectAsState()
     val token by sharedViewModel.token.collectAsState()
     val usuarioLogueado = token != null
@@ -103,16 +109,18 @@ fun InicioScreen(
             item {
                 Bienvenida(
                     portadas = recomendaciones.orEmpty().take(3),
+                    conPortadas = libros.isNotEmpty() || carga == EstadoCarga.CARGANDO,
                     usuarioLogueado = usuarioLogueado,
                     onCatalogo = { navController.navigateTo(AppRoutes.LibroLista) },
                     onIniciarSesion = { navController.navigateTo(AppRoutes.Login) }
                 )
             }
             if (libros.isEmpty()) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(Espacio.xl), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                if (carga == EstadoCarga.ERROR) {
+                    item { ErrorDeCarga(onReintentar = { librosViewModel.fetchLibros() }) }
+                } else if (carga == EstadoCarga.CARGANDO) {
+                    item { AvisoServidor(cargando = true, Modifier.padding(horizontal = Espacio.l)) }
+                    items(2) { SiluetaSeccion() }
                 }
             } else {
                 item {
@@ -134,6 +142,7 @@ fun InicioScreen(
 @Composable
 private fun Bienvenida(
     portadas: List<Libro>,
+    conPortadas: Boolean,
     usuarioLogueado: Boolean,
     onCatalogo: () -> Unit,
     onIniciarSesion: () -> Unit
@@ -145,9 +154,9 @@ private fun Bienvenida(
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         BoxWithConstraints {
-            val conPortadas = maxWidth >= 640.dp
+            val ancha = maxWidth >= 640.dp
             Row(
-                modifier = Modifier.padding(if (conPortadas) Espacio.xl else Espacio.l),
+                modifier = Modifier.padding(if (ancha) Espacio.xl else Espacio.l),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Espacio.l)
             ) {
@@ -173,8 +182,9 @@ private fun Bienvenida(
                         }
                     }
                 }
-                if (conPortadas) {
+                if (ancha && conPortadas) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
+                        if (portadas.isEmpty()) repeat(3) { Silueta(Modifier.width(104.dp).aspectRatio(2f / 3f)) }
                         portadas.forEach { PortadaLibro(it, Modifier.width(104.dp)) }
                     }
                 }
@@ -187,7 +197,7 @@ private fun Bienvenida(
 @Composable
 fun SeccionLibros(titulo: String, libros: List<Libro>?, onLibro: (Libro) -> Unit) {
     if (libros.isNullOrEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+    Column(Modifier.aparecer(), verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
         Text(
             text = titulo,
             style = MaterialTheme.typography.titleLarge,

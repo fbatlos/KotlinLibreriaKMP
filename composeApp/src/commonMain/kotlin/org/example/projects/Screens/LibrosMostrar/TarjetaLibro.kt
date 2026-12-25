@@ -1,5 +1,9 @@
 package org.example.projects.Screens.LibrosMostrar
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,9 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,12 +124,16 @@ fun EstadoStock(libro: Libro, modifier: Modifier = Modifier) {
 
 @Composable
 fun BotonFavorito(esFavorito: Boolean, onCambio: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colores = MaterialTheme.colorScheme
+    val color by animateColorAsState(if (esFavorito) colores.tertiary else colores.onSurfaceVariant)
+    val escala by animateFloatAsState(if (esFavorito) 1.15f else 1f, spring(Spring.DampingRatioMediumBouncy))
     Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
         IconButton(onClick = { onCambio(!esFavorito) }, modifier = Modifier.fillMaxSize()) {
             Icon(
                 imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = if (esFavorito) "Quitar de favoritos" else "Añadir a favoritos",
-                tint = if (esFavorito) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = color,
+                modifier = Modifier.scale(escala)
             )
         }
     }

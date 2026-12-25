@@ -1,6 +1,5 @@
 package org.example.projects
 
-import org.example.projects.theme.LeafReadTheme
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -9,6 +8,9 @@ import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,7 +26,6 @@ import androidx.core.view.WindowCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import org.example.projects.Screens.LibrosScreen
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.NavigationHandleDeepLink
 import org.example.projects.NavController.Navigator
@@ -35,6 +36,7 @@ import org.example.projects.Screens.AyudaScreen
 import org.example.projects.Screens.CarritoScreen
 import org.example.projects.Screens.InicioScreen
 import org.example.projects.Screens.LibroDetailScreen
+import org.example.projects.Screens.LibrosScreen
 import org.example.projects.Screens.LoginScreen
 import org.example.projects.Screens.MiPerfilScreen
 import org.example.projects.Screens.MisValoracionesScreen
@@ -51,6 +53,7 @@ import org.example.projects.ViewModel.LibrosViewModel
 import org.example.projects.ViewModel.SharedViewModel
 import org.example.projects.ViewModel.TicketViewModel
 import org.example.projects.ViewModel.UiStateViewModel
+import org.example.projects.theme.LeafReadTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,6 +98,8 @@ class MainActivity : ComponentActivity() {
                         NavHost(
                             navController = navController,
                             startDestination = AppRoutes.Inicio.route,
+                            enterTransition = { fadeIn(tween(180)) },
+                            exitTransition = { fadeOut(tween(180)) },
                             modifier = Modifier.padding(innerPadding)
                         ) {
                             // Pantalla de Login
