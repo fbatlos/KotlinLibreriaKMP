@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,7 +22,10 @@ import org.example.projects.BaseDeDatos.model.Valoracion
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.Navegator
 import org.example.projects.Screens.CommonParts.AvisoServidor
+import org.example.projects.Screens.CommonParts.EditarOpinion
+import org.example.projects.Screens.CommonParts.EliminarOpinion
 import org.example.projects.Screens.CommonParts.ErrorDeCarga
+import org.example.projects.Screens.CommonParts.fechaOpinion
 import org.example.projects.Screens.CommonParts.Estrellas
 import org.example.projects.Screens.CommonParts.ListaConTitulo
 import org.example.projects.Screens.CommonParts.PantallaConMenu
@@ -32,7 +34,6 @@ import org.example.projects.Screens.CommonParts.SiluetaTarjeta
 import org.example.projects.Screens.CommonParts.Tarjeta
 import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.Screens.LibrosMostrar.abrirLibro
-import org.example.projects.Utils.Utils
 import org.example.projects.ViewModel.*
 import org.example.projects.ViewModel.EstadoCarga
 import org.example.projects.theme.Espacio
@@ -50,6 +51,8 @@ fun MisValoracionesScreen(
     val valoraciones by librosViewModel.misValoraciones.collectAsState()
     val carga by librosViewModel.cargaMisValoraciones.estado.collectAsState()
     val libros by librosViewModel.libros.collectAsState()
+    val cargando by uiViewModel.isLoading.collectAsState()
+    var porEditar by remember { mutableStateOf<Valoracion?>(null) }
     var porEliminar by remember { mutableStateOf<Valoracion?>(null) }
 
     LaunchedEffect(Unit) { librosViewModel.getMisValoraciones() }
@@ -64,7 +67,7 @@ fun MisValoracionesScreen(
             }
             lista.isEmpty() -> PantallaMensaje(
                 titulo = "Todavía no has escrito reseñas",
-                texto = "Abre un libro que hayas leído y cuenta qué te pareció.",
+                texto = "Abre un libro que hayas comprado y cuenta qué te pareció.",
                 boton = "Ver el catálogo",
                 onClick = { navController.navigateTo(AppRoutes.LibroLista) }
             )
@@ -75,6 +78,7 @@ fun MisValoracionesScreen(
                         valoracion = valoracion,
                         libro = libro,
                         onLibro = { libro?.let { abrirLibro(it, librosViewModel, navController) } },
+                        onEditar = { porEditar = valoracion },
                         onEliminar = { porEliminar = valoracion }
                     )
                 }
@@ -82,27 +86,28 @@ fun MisValoracionesScreen(
         }
     }
 
+    porEditar?.let { valoracion ->
+        EditarOpinion(valoracion, cargando, onCerrar = { porEditar = null }) { nota, comentario ->
+            valoracion._id?.let { librosViewModel.editValoracion(it, nota, comentario) { porEditar = null } }
+        }
+    }
     porEliminar?.let { valoracion ->
-        AlertDialog(
-            onDismissRequest = { porEliminar = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("¿Eliminar esta reseña?") },
-            text = { Text("No podrás recuperarla.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    valoracion._id?.let { librosViewModel.deleteMiValoracion(it) }
-                    librosViewModel.fetchLibros()
-                    porEliminar = null
-                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { porEliminar = null }) { Text("Cancelar") } }
-        )
+        EliminarOpinion(onCerrar = { porEliminar = null }) {
+            valoracion._id?.let { librosViewModel.deleteMiValoracion(it) }
+            porEliminar = null
+        }
     }
 }
 
 /** [libro] is null when the book is no longer in the catalog. */
 @Composable
-private fun TarjetaResena(valoracion: Valoracion, libro: Libro?, onLibro: () -> Unit, onEliminar: () -> Unit) {
+private fun TarjetaResena(
+    valoracion: Valoracion,
+    libro: Libro?,
+    onLibro: () -> Unit,
+    onEditar: () -> Unit,
+    onEliminar: () -> Unit
+) {
     Tarjeta {
         Row(horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
             if (libro != null) PortadaLibro(libro, Modifier.width(72.dp))
@@ -110,13 +115,14 @@ private fun TarjetaResena(valoracion: Valoracion, libro: Libro?, onLibro: () -> 
                 Text(libro?.titulo ?: "Libro no disponible", style = MaterialTheme.typography.titleLarge)
                 Estrellas(valoracion.valoracion)
                 Text(
-                    text = Utils.formatearFecha(valoracion.fecha),
+                    text = fechaOpinion(valoracion),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(valoracion.comentario, style = MaterialTheme.typography.bodyLarge)
                 Row {
                     if (libro != null) TextButton(onClick = onLibro) { Text("Ver el libro") }
+                    TextButton(onClick = onEditar) { Text("Editar") }
                     TextButton(onClick = onEliminar) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
                 }
             }

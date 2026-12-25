@@ -20,7 +20,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
   <img src="docs/capturas/movil-cesta.webp" width="240" alt="Cesta con el resumen debajo">
 </p>
 
-<sub>Catálogo real; usuario, cesta y pedidos de ejemplo. Las vistas de móvil están generadas a 390 px de ancho.</sub>
+<sub>Las opiniones que trae el catálogo son datos de demostración, con usuarios inventados. Catálogo real; usuario, cesta y pedidos de ejemplo. Las vistas de móvil están generadas a 390 px de ancho.</sub>
 
 ## Qué hace
 
@@ -52,7 +52,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 | Navegación | Rutas propias en `commonMain` con implementación por plataforma |
 | Imágenes | Coil (Android) y Kamel (escritorio) |
 | Seguridad | Autenticación con JWT contra el backend |
-| Pruebas | `kotlin.test` con Ktor MockEngine (28 tests) y Compose UI Test en Android |
+| Pruebas | `kotlin.test` con Ktor MockEngine (37 tests) y Compose UI Test en Android |
 | Backend | [API_TFG_Libreria](https://github.com/fbatlos/API_TFG_Libreria): Spring Boot, Kotlin y MongoDB |
 | Prototipo | [Figma](https://www.figma.com/design/d5yVnbsP0XTDM58yEqbFN6/Figma-libreria?node-id=1-2&t=Oi1C7d9sEdZWQSqG-1) |
 
@@ -102,10 +102,11 @@ Para generar instaladores de escritorio (`.msi`, `.dmg`, `.deb`): `./gradlew :co
 ./gradlew :composeApp:desktopTest
 ```
 
-Son 28 pruebas que no necesitan servidor. Cubren, entre otras cosas:
+Son 37 pruebas que no necesitan servidor. Cubren, entre otras cosas:
 
 - La confirmación del pago, con una API simulada: pagado, sin pagar, fallo al registrar el pedido y sesión caducada.
 - Los estados de carga: fallo, reintento y lista vacía.
+- Las reseñas: quién puede opinar, el resumen por estrellas, el orden, la edición y el borrado.
 - Los gastos de envío, el total de los pedidos y el registro.
 - El contraste de los colores en modo claro y oscuro.
 

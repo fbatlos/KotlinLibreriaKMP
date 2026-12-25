@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.example.projects.BaseDeDatos.API
 import org.example.projects.BaseDeDatos.APIService
+import org.example.projects.BaseDeDatos.DTO.ValoracionInsertDTO
 import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.BaseDeDatos.model.Valoracion
 
@@ -41,7 +42,12 @@ class LibrosViewModel (
 
     fun fetchLibros() {
         cargaLibros.lanzar(alFallar = { avisarSiHayDatos(_libros.value, it) }) {
-            _libros.value = api.listarLibros(null, null)
+            val nuevos = api.listarLibros(null, null)
+            _libros.value = nuevos
+            // The open book must show its new average too
+            _librosSelected.value?.let { abierto ->
+                nuevos.find { it._id == abierto._id }?.let { _librosSelected.value = it }
+            }
         }
     }
 
@@ -133,22 +139,29 @@ class LibrosViewModel (
         }
     }
 
-    fun addValoracion(valoracion: Valoracion) {
+    fun addValoracion(valoracion: Valoracion) =
+        cambiarResena("publicar") { token -> api.addValoracion(valoracion, token) }
+
+    /** [alGuardar] is only called when the server accepts the change, so the text is not lost on error. */
+    fun editValoracion(id: String, nota: Int, comentario: String, alGuardar: () -> Unit) =
+        cambiarResena("editar", alGuardar) { token -> api.editValoracion(id, ValoracionInsertDTO(nota, comentario), token) }
+
+    fun deleteMiValoracion(idValoracion: String) =
+        cambiarResena("eliminar") { token -> api.removeValoracion(idValoracion, token) }
+
+    /** Reloads only after the change: the server recalculates the average of the book with it. */
+    private fun cambiarResena(accion: String, alTerminar: () -> Unit = {}, cambio: suspend (String) -> Unit) {
+        val token = sharedViewModel.token.value ?: return
         uiStateViewModel.setLoading(true)
         viewModelScope.launch {
             try {
-                api.addValoracion(valoracion, sharedViewModel.token.value!!)
-
-                _librosSelected.value?._id?.let {
-                    fetchValoraciones(it)
-                }
-
+                cambio(token)
+                alTerminar()
+                _librosSelected.value?._id?.let { fetchValoraciones(it) }
                 fetchLibros()
-
                 getMisValoraciones()
-
             } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al añadir valoración: ${e.message}")
+                uiStateViewModel.setTextError("No hemos podido $accion la reseña: ${e.message}")
                 uiStateViewModel.setShowDialog(true)
             } finally {
                 uiStateViewModel.setLoading(false)
@@ -162,20 +175,6 @@ class LibrosViewModel (
         cargaMisValoraciones.lanzar(alFallar = { avisarSiHayDatos(_misValoraciones.value, it) }) {
             _misValoraciones.value = api.getMisValoraciones(token)
         }
-    }
-
-    fun deleteMiValoracion(idValoracion: String){
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch {
-            try {
-                api.removeValoracion(idValoracion,token = sharedViewModel.token.value!!)
-                getMisValoraciones()
-            } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al añadir valoración: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
-            }
-        }
-        uiStateViewModel.setLoading(false)
     }
 
     fun limpiar(){
