@@ -19,16 +19,15 @@ object AppContextProvider {
         data?.let {
             when  {
                 it.contains("/pago_exitoso") -> {
-                    Log.d("DeepLink", "Pago exitoso")
-                    Toast.makeText(context, "Pago exitoso", Toast.LENGTH_LONG).show()
-                    NavigationHandleDeepLink.carritoViewModel.verEstadoPago(true)
-
-                    NavigationHandleDeepLink.navigator.navigateTo(AppRoutes.Inicio)
+                    Log.d("DeepLink", "Vuelta del pago")
+                    Toast.makeText(context, "Comprobando el pago", Toast.LENGTH_LONG).show()
+                    // The link proves nothing: CarritoViewModel is already asking the API for the payment
+                    NavigationHandleDeepLink.navigator.navigateTo(AppRoutes.Carrito)
                 }
-                it.contains("/pago_candelado") -> {
+                it.contains("/pago_cancelado") -> {
                     Log.d("DeepLink", "Pago cancelado")
                     Toast.makeText(context, "Pago cancelado", Toast.LENGTH_LONG).show()
-                    NavigationHandleDeepLink.carritoViewModel.verEstadoPago(false)
+                    NavigationHandleDeepLink.carritoViewModel.cancelarEsperaPago()
 
                     NavigationHandleDeepLink.navigator.navigateTo(AppRoutes.Carrito)
                 }

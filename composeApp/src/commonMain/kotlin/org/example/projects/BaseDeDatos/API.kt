@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import javax.net.ssl.SSLContext
 //Objeto api para usar en cualquier lugar
 object API {
-    private const val BASE_URL = "https://api-tfg.onrender.com/"
+    private const val BASE_URL = "https://api-tfg-libreria.onrender.com/"
 
     private val jsonConfig = Json {
         ignoreUnknownKeys = true
@@ -31,7 +31,9 @@ object API {
             }
 
             install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
+                // The free server can take about two minutes to wake up
+                requestTimeoutMillis = 150_000
+                socketTimeoutMillis = 150_000
                 connectTimeoutMillis = 30_000
             }
 

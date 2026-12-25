@@ -2,23 +2,22 @@ package org.example.projects.ViewModel
 
 import com.es.aplicacion.dto.LibroDTO
 import dev.icerock.moko.mvvm.viewmodel.ViewModel
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.example.projects.BaseDeDatos.API
+import org.example.projects.BaseDeDatos.ConfirmacionPago
 import org.example.projects.BaseDeDatos.model.Compra
 import org.example.projects.BaseDeDatos.model.ItemCompra
 import org.example.projects.BaseDeDatos.model.Libro
-import java.time.LocalDateTime
 
 expect fun openUrl(url: String)
 
 //todo a lo mejor no se usa
 expect fun registerDeepLinkHandler(onDeepLinkReceived: (String) -> Unit)
 
+enum class EstadoPago { NINGUNO, ESPERANDO, CONFIRMADO }
 
 class CarritoViewModel(
     private val uiStateViewModel:UiStateViewModel,
@@ -37,8 +36,9 @@ class CarritoViewModel(
         items.sumOf { it.cantidad }
     }.stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
-    private var _sessionUrl = MutableStateFlow<String?>(null)
-    private val _sessionId = MutableStateFlow<String?>(null)
+    private val _estadoPago = MutableStateFlow(EstadoPago.NINGUNO)
+    val estadoPago: StateFlow<EstadoPago> = _estadoPago
+    private var esperaPago: Job? = null
 
     fun agregarLibro(libro: LibroDTO) {
         _items.update { current ->
@@ -111,51 +111,47 @@ class CarritoViewModel(
         }
     }
 
+    /** Opens the payment page and registers the order once the API confirms the payment. */
     fun checkout(compra: Compra) {
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch {
-            val response = API.apiService.checkout(compra, sharedViewModel.token.value!!)
-            withContext(Dispatchers.Main) {
-                _sessionUrl.value = response["url"]
-                _sessionId.value = response["sessionId"]
-                openUrl(_sessionUrl.value!!)
-            }
-        }
-    }
-
-    fun verEstadoPago(pagado:Boolean){
-        uiStateViewModel.setLoading(false)
-        if (pagado){
-            actualizarStok()
-            addTicketCompra()
-        }
-    }
-
-    fun actualizarStok(){
-        viewModelScope.launch {
+        val token = sharedViewModel.token.value ?: return
+        esperaPago?.cancel()
+        esperaPago = viewModelScope.launch {
+            uiStateViewModel.setLoading(true)
+            var resultado = EstadoPago.NINGUNO
             try {
-               API.apiService.actualizarStock(Compra(authViewModel.username.value, _items.value,LocalDateTime.now().toString(), direccion = authViewModel.direccionSeleccionada.value!!), token = sharedViewModel.token.value!!)
+                val session = API.apiService.checkout(compra, token)
+                uiStateViewModel.setLoading(false)
+                _estadoPago.value = EstadoPago.ESPERANDO
+                openUrl(session.getValue("url"))
+
+                if (ConfirmacionPago(API.apiService).esperar(session.getValue("sessionId"), compra, token)) {
+                    _items.value = emptyList()
+                    resultado = EstadoPago.CONFIRMADO
+                } else {
+                    mostrarError("No hemos recibido el pago. La cesta sigue como estaba.")
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al actualizar el Stock: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
+                mostrarError("Error en el pago: ${e.message}")
+            } finally {
+                uiStateViewModel.setLoading(false)
+                _estadoPago.value = resultado
             }
         }
     }
 
-    fun addTicketCompra(){
-        uiStateViewModel.setLoading(true)
-        viewModelScope.launch { // Usa el viewModelScope de Moko-MVVM
-            try {
-                API.apiService.removeAllCesta(token = sharedViewModel.token.value!!)
-                delay(100)
-                API.apiService.addTicket(Compra(authViewModel.username.value, _items.value,LocalDateTime.now().toString(), direccion = authViewModel.direccionSeleccionada.value!!), token = sharedViewModel.token.value!!)
-                _items.value = emptyList()
-            } catch (e: Exception) {
-                uiStateViewModel.setTextError("Error al subir el ticket: ${e.message}")
-                uiStateViewModel.setShowDialog(true)
-            }
-        }
-        uiStateViewModel.setLoading(false)
+    fun cancelarEsperaPago() {
+        esperaPago?.cancel()
+    }
+
+    fun cerrarAvisoPago() {
+        _estadoPago.value = EstadoPago.NINGUNO
+    }
+
+    private fun mostrarError(mensaje: String) {
+        uiStateViewModel.setTextError(mensaje)
+        uiStateViewModel.setShowDialog(true)
     }
 
     fun getTicketsCompra(){
@@ -201,6 +197,8 @@ class CarritoViewModel(
     }
 
     fun limpiar(){
+        cancelarEsperaPago()
+        cerrarAvisoPago()
         _items.value = emptyList()
         _tickets.value = emptyList()
     }
