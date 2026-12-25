@@ -1,21 +1,56 @@
-﻿package org.example.projects.Screens.componentes_login
+package org.example.projects.Screens.componentes_login
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import org.example.projects.Screens.CommonParts.Tarjeta
+import org.example.projects.theme.Espacio
+
+/** Centered card used by the login and the sign-up screens. */
+@Composable
+fun PanelCuenta(titulo: String, texto: String, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(Espacio.l)) {
+            Tarjeta(Modifier.widthIn(max = 440.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
+                    Text(titulo, style = MaterialTheme.typography.headlineMedium)
+                    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                content()
+            }
+        }
+    }
+}
 
 //Field normal
 @Composable
@@ -24,45 +59,17 @@ fun CustomTextField(
     onValueChange: (String) -> Unit,
     label: String,
     leadingIcon: ImageVector,
-    isError: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
-    TextField(
+    OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.body1,
-                color = AppColors.grey
-            )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = label,
-                tint = if (isError) AppColors.error else AppColors.primary
-            )
-        },
+        label = { Text(label) },
+        leadingIcon = { Icon(leadingIcon, contentDescription = null) },
         singleLine = true,
-        isError = isError,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        colors = TextFieldDefaults.textFieldColors(
-            textColor = AppColors.black,
-            backgroundColor = AppColors.silver,
-            cursorColor = AppColors.primary,
-            focusedIndicatorColor = AppColors.primary,
-            unfocusedIndicatorColor = AppColors.lightGrey,
-            errorIndicatorColor = AppColors.error,
-            focusedLabelColor = AppColors.primary,
-            unfocusedLabelColor = AppColors.grey,
-            errorLabelColor = AppColors.error
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("textFieldNormal")
-            .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp)
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().testTag("textFieldNormal")
     )
 }
 
@@ -71,56 +78,25 @@ fun CustomTextField(
 fun CustomPasswordField(
     value: String,
     onValueChange: (String) -> Unit,
-    isError: Boolean = false,
-    label: String = "Contraseña"
+    label: String = "Contraseña",
+    puedeVerse: Boolean = true,
+    onListo: () -> Unit = {}
 ) {
-    var passwordVisible by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
 
-    TextField(
+    OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.body1,
-                color = AppColors.grey
-            )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = "Contraseña",
-                tint = if (isError) AppColors.error else AppColors.primary
-            )
-        },
-        trailingIcon = {
-            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                Icon(
-                    imageVector = if (passwordVisible) Icons.Default.Close else Icons.Default.Lock,
-                    contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
-                    tint = if (isError) AppColors.black else AppColors.black
-                )
-            }
-        },
-        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        label = { Text(label) },
+        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+        trailingIcon = if (puedeVerse) {
+            { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Ocultar" else "Ver") } }
+        } else null,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         singleLine = true,
-        isError = isError,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        colors = TextFieldDefaults.textFieldColors(
-            textColor = AppColors.black,
-            backgroundColor = AppColors.silver,
-            cursorColor = AppColors.primary,
-            focusedIndicatorColor = AppColors.primary,
-            unfocusedIndicatorColor = AppColors.lightGrey,
-            errorIndicatorColor = AppColors.error,
-            focusedLabelColor = AppColors.primary,
-            unfocusedLabelColor = AppColors.grey,
-            errorLabelColor = AppColors.error
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("textFieldContrasenia")
-            .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp)
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onListo() }),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().testTag("textFieldContrasenia")
     )
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.DrawerState
@@ -46,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import org.example.projects.ViewModel.AuthViewModel
 import org.example.projects.ViewModel.CarritoViewModel
 import org.example.projects.ViewModel.SharedViewModel
 import org.example.projects.ViewModel.UiStateViewModel
+import org.example.projects.theme.Apariencia
 import org.example.projects.theme.Espacio
 
 private val ANCHO_MENU = 248.dp
@@ -284,6 +288,7 @@ fun MenuBurger(
                     }
                 }
             }
+            SelectorModoOscuro()
             if (token.isNullOrEmpty()) {
                 OutlinedButton(
                     onClick = { abrir(AppRoutes.Login) },
@@ -327,6 +332,20 @@ private fun FilaMenu(opcion: OpcionMenu, seleccionada: Boolean, onClick: () -> U
                 fontWeight = if (seleccionada) FontWeight.SemiBold else null
             )
         }
+    }
+}
+
+@Composable
+private fun SelectorModoOscuro() {
+    val oscuro = Apariencia.oscuro
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .toggleable(value = oscuro, role = Role.Switch, onValueChange = Apariencia::elegir)
+            .padding(horizontal = Espacio.m, vertical = Espacio.s),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Modo oscuro", Modifier.weight(1f))
+        Switch(checked = oscuro, onCheckedChange = null)
     }
 }
 

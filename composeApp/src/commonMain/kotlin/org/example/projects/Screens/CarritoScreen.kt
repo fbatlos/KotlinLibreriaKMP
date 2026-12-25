@@ -1,532 +1,283 @@
-﻿package org.example.projects.Screens
+package org.example.projects.Screens
 
-import org.example.projects.theme.formatPrecio
-import AppColors
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import kotlinx.coroutines.launch
-import org.example.projects.BaseDeDatos.model.Libro
-import org.example.projects.NavController.Navegator
-import org.example.projects.Screens.CommonParts.HeaderConHamburguesa
-import org.example.projects.Screens.CommonParts.LayoutPrincipal
-import org.example.projects.Screens.CommonParts.MenuBurger
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.es.aplicacion.dto.LibroDTO
-import com.example.actapp.componentes_login.ErrorDialog
 import org.example.projects.BaseDeDatos.model.Compra
 import org.example.projects.BaseDeDatos.model.Direccion
 import org.example.projects.BaseDeDatos.model.ItemCompra
+import org.example.projects.BaseDeDatos.model.Libro
 import org.example.projects.NavController.AppRoutes
-import org.example.projects.Screens.DireccionFormulario.DialogoDirecciones
-import org.example.projects.Screens.DireccionFormulario.FormularioDireccion
+import org.example.projects.NavController.Navegator
+import org.example.projects.Screens.CommonParts.BotonPrincipal
+import org.example.projects.Screens.CommonParts.PantallaConMenu
+import org.example.projects.Screens.CommonParts.PantallaMensaje
+import org.example.projects.Screens.CommonParts.Tarjeta
+import org.example.projects.Screens.DireccionFormulario.DialogosDireccion
+import org.example.projects.Screens.DireccionFormulario.enUnaLinea
+import org.example.projects.Screens.LibrosMostrar.PortadaLibro
 import org.example.projects.ViewModel.*
+import org.example.projects.theme.Espacio
+import org.example.projects.theme.formatPrecio
 import java.time.LocalDateTime
-//Obtenemos los libros por id
-fun obtenerLibro(idLibro:String? , libros:List<Libro>):Libro = libros.filter { it._id == idLibro }.first()
+
 //Pantalla donde está todo lo relacionado con la compra
 @Composable
 fun CarritoScreen(
     navController: Navegator,
-    uiViewModel:UiStateViewModel,
+    uiViewModel: UiStateViewModel,
     authViewModel: AuthViewModel,
-    librosViewModel:LibrosViewModel,
-    sharedViewModel:SharedViewModel,
+    librosViewModel: LibrosViewModel,
+    sharedViewModel: SharedViewModel,
     carritoViewModel: CarritoViewModel
 ) {
     val items by carritoViewModel.items.collectAsState()
     val total by carritoViewModel.total.collectAsState()
-
     val libros by librosViewModel.libros.collectAsState()
-
-    val isLoading by uiViewModel.isLoading.collectAsState()
+    val cargando by uiViewModel.isLoading.collectAsState()
     val estadoPago by carritoViewModel.estadoPago.collectAsState()
-    val showDialogError by uiViewModel.showDialog.collectAsState()
-    val textError by uiViewModel.textError.collectAsState()
+    val direccion by authViewModel.direccionSeleccionada.collectAsState()
+    val token by sharedViewModel.token.collectAsState()
 
-    val direccionSeleccionada by authViewModel.direccionSeleccionada.collectAsState()
+    var mostrarDirecciones by remember { mutableStateOf(false) }
+    var porEliminar by remember { mutableStateOf<LibroDTO?>(null) }
 
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var libroToDelete by remember { mutableStateOf<LibroDTO?>(null) }
-
-    var showDireccionesDialog by remember { mutableStateOf(false) }
-    var showAddDireccionDialog by remember { mutableStateOf(false) }
-
-    // Cargar direcciones al iniciar
-    if (!sharedViewModel.token.value.isNullOrBlank()){
-        LaunchedEffect(Unit) {
-            authViewModel.fetchDirecciones()
-        }
+    LaunchedEffect(token) {
+        if (!token.isNullOrBlank()) authViewModel.fetchDirecciones()
     }
 
-    LayoutPrincipal(
-        headerContent = { drawerState, scope ->
-            HeaderConHamburguesa(
-                onMenuClick = { scope.launch { drawerState.open() } },
-                onSearch = {},
-                onSearchClick = {},
-                authViewModel = authViewModel,
-                navController = navController,
-                carritoViewModel = carritoViewModel
+    PantallaConMenu(navController, authViewModel, carritoViewModel, uiViewModel, sharedViewModel) {
+        when {
+            estadoPago == EstadoPago.ESPERANDO -> PantallaMensaje(
+                titulo = "Esperando el pago",
+                texto = "Termina el pago en el navegador. El pedido se confirmará aquí solo.",
+                boton = "Dejar de esperar",
+                cargando = true,
+                onClick = { carritoViewModel.cancelarEsperaPago() }
             )
-        },
-        drawerContent = { drawerState ->
-            MenuBurger(drawerState, navController,uiViewModel,authViewModel,sharedViewModel)
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(AppColors.silver)
-        ) {
-            when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = AppColors.primary,
-                            strokeWidth = 2.dp
-                        )
-                    }
+
+            estadoPago == EstadoPago.CONFIRMADO && items.isEmpty() -> PantallaMensaje(
+                titulo = "Pedido confirmado",
+                texto = "Hemos recibido tu pago. Puedes consultarlo cuando quieras en Mis pedidos.",
+                boton = "Ver mis pedidos",
+                onClick = {
+                    carritoViewModel.cerrarAvisoPago()
+                    navController.navigateTo(AppRoutes.HistorialCompra)
                 }
+            )
 
-                estadoPago == EstadoPago.ESPERANDO -> {
-                    AvisoPago(
-                        titulo = "Esperando el pago",
-                        texto = "Termina el pago en el navegador. El pedido se confirmará aquí solo.",
-                        boton = "Dejar de esperar",
-                        onClick = { carritoViewModel.cancelarEsperaPago() }
-                    )
-                }
+            items.isEmpty() -> PantallaMensaje(
+                titulo = "Tu cesta está vacía",
+                texto = "Explora el catálogo y encuentra tu próxima lectura.",
+                boton = "Ver el catálogo",
+                onClick = { navController.navigateTo(AppRoutes.LibroLista) }
+            )
 
-                estadoPago == EstadoPago.CONFIRMADO && items.isEmpty() -> {
-                    AvisoPago(
-                        titulo = "Pedido confirmado",
-                        texto = "Hemos recibido tu pago. Tienes el pedido en tus compras.",
-                        boton = "Volver al inicio",
-                        onClick = {
-                            carritoViewModel.cerrarAvisoPago()
-                            navController.navigateTo(AppRoutes.Inicio)
-                        }
-                    )
-                }
-
-                items.isEmpty() -> {
-                    CarritoVacio(navController)
-                }
-
-                else -> {
-                    // Lista de items
-                    LazyColumn(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(items.toList()) { (libroDto, cantidad) ->
-                            CarritoItem(
-                                libro = libroDto,
-                                libros = libros,
-                                cantidad = cantidad,
-                                onRemove = {
-                                    libroToDelete = libroDto
-                                    showDeleteDialog = true
-                                    carritoViewModel.actualizarCantidad(null, nuevaCantidad = null)
-                                },
-                                onQuantityChange = { nuevaCantidad ->
-                                    carritoViewModel.actualizarCantidad(libroDto, nuevaCantidad)
-                                }
-                            )
-                            Divider(color = AppColors.greyBlue, thickness = 0.5.dp)
-                        }
-                    }
-
-                    // Resumen de compra
-                    ResumenCompra(
-                        total = total,
-                        onCheckout = {
-                        if (direccionSeleccionada != null) {
-                            realizarCheckout(
-                                sharedViewModel = sharedViewModel,
-                                navController = navController,
-                                authViewModel = authViewModel,
-                                carritoViewModel = carritoViewModel,
-                                items = items,
-                                direccionSeleccionada = direccionSeleccionada!!,
-                                onShowDireccionDialog = { showDireccionesDialog = it }
-                            )
-                        }else{
-                            showDireccionesDialog = true
-                        }
-                    },
-                        authViewModel = authViewModel,
-                        onEditAddress = { showDireccionesDialog = true}
-                    )
-                }
-            }
-
-            if (showDialogError){
-                ErrorDialog(textError = textError) {
-                    uiViewModel.setShowDialog(it)
-                }
-            }
-
-
-            // Diálogos
-            if (showDireccionesDialog) {
-                DialogoDirecciones(
-                    authViewModel = authViewModel,
-                    onConfirm = {
-                        showDireccionesDialog = false
-                        showAddDireccionDialog = false
-                    },
-                    onCancel = { showDireccionesDialog = false },
-                    onAddNew = {
-                        showDireccionesDialog = false
-                        showAddDireccionDialog = true
-                    }
-                )
-            }
-
-            if (showAddDireccionDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAddDireccionDialog = false },
-                    title = { Text("Nueva dirección"  ,style = MaterialTheme.typography.h6,
-                        color = AppColors.primary) },
-                    text = {
-                        FormularioDireccion(
-                            onSave = { nuevaDireccion ->
-                                authViewModel.addDireccion(nuevaDireccion)
-                                showAddDireccionDialog = false
-                                showDireccionesDialog = true
-                            },
-                            onCancel = { showAddDireccionDialog = false }
+            else -> Cesta(
+                items = items,
+                libros = libros,
+                onCantidad = { libro, cantidad -> carritoViewModel.actualizarCantidad(libro, cantidad) },
+                onEliminar = { porEliminar = it }
+            ) { modifier ->
+                ResumenCompra(
+                    subtotal = total,
+                    direccion = direccion,
+                    conSesion = !token.isNullOrBlank(),
+                    cargando = cargando,
+                    onIniciarSesion = { navController.navigateTo(AppRoutes.Login) },
+                    onDireccion = { mostrarDirecciones = true },
+                    onPagar = { envio ->
+                        carritoViewModel.checkout(
+                            Compra(authViewModel.username.value, items, LocalDateTime.now().toString(), envio)
                         )
                     },
-                    buttons = {}
+                    modifier = modifier
                 )
             }
-
         }
     }
 
+    if (mostrarDirecciones) DialogosDireccion(authViewModel, onCerrar = { mostrarDirecciones = false })
 
-    // Diálogo de confirmación para eliminar
-    if (showDeleteDialog) {
+    porEliminar?.let { libro ->
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Eliminar artículo") },
-            text = { Text("¿Eliminar este libro de tu carrito?") },
+            onDismissRequest = { porEliminar = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("¿Quitar este libro?") },
+            text = { Text("«${libro.titulo}» dejará de estar en tu cesta.") },
             confirmButton = {
-                Button(
-                    onClick = {
-                        libroToDelete?.let { carritoViewModel.eliminarLibro(it) }
-                        showDeleteDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        backgroundColor = AppColors.error,
-                        contentColor = AppColors.white
-                    )
-                ) {
-                    Text("Eliminar")
-                }
+                TextButton(onClick = {
+                    carritoViewModel.eliminarLibro(libro)
+                    porEliminar = null
+                }) { Text("Quitar", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteDialog = false },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = AppColors.primary
-                    )
-                ) {
-                    Text("Cancelar")
-                }
-            }
+            dismissButton = { TextButton(onClick = { porEliminar = null }) { Text("Cancelar") } }
         )
     }
 }
 
+/** The summary goes beside the books on wide windows and below them on phones. */
 @Composable
-private fun AvisoPago(titulo: String, texto: String, boton: String, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text = titulo, style = MaterialTheme.typography.h6)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = texto, style = MaterialTheme.typography.body1)
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = AppColors.primary)) {
-            Text(boton)
-        }
-    }
-}
-
-//Manda a la api externa la solicitud del pago
-fun realizarCheckout(sharedViewModel: SharedViewModel,navController: Navegator,authViewModel: AuthViewModel,carritoViewModel: CarritoViewModel,items:List<ItemCompra>,direccionSeleccionada:Direccion,onShowDireccionDialog:(Boolean)->Unit){
-    if (sharedViewModel.token.value.isNullOrBlank()) {
-        navController.navigateTo(AppRoutes.Login)
-    }
-    if (authViewModel.direcciones.value.isEmpty()) {
-        onShowDireccionDialog(true)
-    } else {
-        // Verificar si hay dirección seleccionada
-        if (direccionSeleccionada != null) {
-            // Proceder con el checkout
-            carritoViewModel.checkout(
-                Compra(
-                    usuarioName = authViewModel.username.value,
-                    items,
-                    LocalDateTime.now().toString(),
-                    direccionSeleccionada!!
-                )
+private fun Cesta(
+    items: List<ItemCompra>,
+    libros: List<Libro>,
+    onCantidad: (LibroDTO, Int) -> Unit,
+    onEliminar: (LibroDTO) -> Unit,
+    resumen: @Composable (Modifier) -> Unit
+) {
+    val lista: LazyListScope.() -> Unit = {
+        item { Text("Tu cesta", style = MaterialTheme.typography.headlineMedium) }
+        items(items) { (libro, cantidad) ->
+            CarritoItem(
+                libro = libro,
+                detalles = libros.find { it._id == libro._id },
+                cantidad = cantidad,
+                onCantidad = { onCantidad(libro, it) },
+                onEliminar = { onEliminar(libro) }
             )
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 760.dp) {
+            Row(Modifier.padding(horizontal = Espacio.l), horizontalArrangement = Arrangement.spacedBy(Espacio.l)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).widthIn(max = 720.dp),
+                    contentPadding = PaddingValues(vertical = Espacio.l),
+                    verticalArrangement = Arrangement.spacedBy(Espacio.m),
+                    content = lista
+                )
+                resumen(Modifier.padding(top = Espacio.l).width(340.dp))
+            }
         } else {
-            // Mostrar diálogo para seleccionar dirección
-            onShowDireccionDialog(true)
+            LazyColumn(
+                contentPadding = PaddingValues(Espacio.m),
+                verticalArrangement = Arrangement.spacedBy(Espacio.m)
+            ) {
+                lista()
+                item { resumen(Modifier) }
+            }
         }
     }
 }
 
-//Realiza el resumen de la compra
 @Composable
 private fun ResumenCompra(
-    total: Double,
-    authViewModel: AuthViewModel,
-    onCheckout: () -> Unit,
-    onEditAddress: () -> Unit
+    subtotal: Double,
+    direccion: Direccion?,
+    conSesion: Boolean,
+    cargando: Boolean,
+    onIniciarSesion: () -> Unit,
+    onDireccion: () -> Unit,
+    onPagar: (Direccion) -> Unit,
+    modifier: Modifier
 ) {
-    val direccionSeleccionada by authViewModel.direccionSeleccionada.collectAsState()
-
-    Surface(
-        color = AppColors.white,
-        elevation = 8.dp,
-        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "Resumen del pedido",
-                style = MaterialTheme.typography.h6,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Sección de dirección
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AppColors.white.copy(alpha = 0.2f))
-                    .padding(12.dp)
-                    .border(1.dp, AppColors.greyBlue, RoundedCornerShape(8.dp))
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Dirección de envío",
-                        style = MaterialTheme.typography.subtitle1,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(
-                        onClick = onEditAddress,
-                        modifier = Modifier.padding(0.dp)
-                    ) {
-                        Text("Cambiar", color = AppColors.primary)
-                    }
+    val envio = gastosEnvio(subtotal)
+    Tarjeta(modifier) {
+        Text("Resumen", style = MaterialTheme.typography.titleLarge)
+        if (conSesion && direccion != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Enviar a", style = MaterialTheme.typography.labelLarge)
+                    Text(direccion.enUnaLinea(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
-                if (direccionSeleccionada != null) {
-                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${direccionSeleccionada!!.calle} ${direccionSeleccionada!!.num}, ${direccionSeleccionada!!.municipio}, ${direccionSeleccionada!!.provincia}", textAlign = TextAlign.Center)
-                    }
-                } else {
-                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "No hay dirección seleccionada",
-                            color = AppColors.error,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                TextButton(onClick = onDireccion) { Text("Cambiar") }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Resto del resumen (precios)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Subtotal:")
-                Text(formatPrecio(total), fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Envío:")
-                Text(
-                    text = if (total > 50) "Gratis" else formatPrecio(5.99),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Divider(color = AppColors.greyBlue)
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Total:", style = MaterialTheme.typography.h6)
-                Text(
-                    text = formatPrecio(if (total > 50) total else total + 5.99),
-                    style = MaterialTheme.typography.h6,
-                    color = AppColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
-                onClick = onCheckout,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = AppColors.primary,
-                    contentColor = AppColors.white
-                ),
-                shape = RoundedCornerShape(8.dp),
-                enabled = direccionSeleccionada != null
-            ) {
-                Text("Proceder al pago", fontWeight = FontWeight.Bold)
-            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+            FilaImporte("Subtotal", formatPrecio(subtotal))
+            FilaImporte("Envío", if (envio == 0.0) "Gratis" else formatPrecio(envio))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        FilaImporte("Total", formatPrecio(subtotal + envio), MaterialTheme.typography.titleLarge)
+        val ancho = Modifier.fillMaxWidth()
+        when {
+            !conSesion -> BotonPrincipal("Iniciar sesión para comprar", onIniciarSesion, ancho)
+            direccion == null -> BotonPrincipal("Elegir dirección de envío", onDireccion, ancho, cargando = cargando)
+            else -> BotonPrincipal("Pagar", { onPagar(direccion) }, ancho, cargando = cargando)
         }
     }
 }
 
-//Genera los items que van al carrito
 @Composable
-fun CarritoItem(
+private fun FilaImporte(texto: String, importe: String, estilo: TextStyle = MaterialTheme.typography.bodyLarge) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(texto, style = estilo)
+        Text(importe, style = estilo, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** [detalles] is null when the book is no longer in the catalog. */
+@Composable
+private fun CarritoItem(
     libro: LibroDTO,
-    libros: List<Libro>,
+    detalles: Libro?,
     cantidad: Int,
-    onRemove: () -> Unit,
-    onQuantityChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    onCantidad: (Int) -> Unit,
+    onEliminar: () -> Unit
 ) {
-    val libroDetalles = obtenerLibro(idLibro = libro._id,libros)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(12.dp)
-            .background(AppColors.white, RoundedCornerShape(8.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        // Imagen del libro
-        ImagenLibroDetails(
-            url = libroDetalles.imagen,
-            contentDescription = libro.titulo,
-            modifier = Modifier
-                .width(80.dp)
-                .height(120.dp)
-                .clip(RoundedCornerShape(4.dp))
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-        ) {
-            Text(
-                text = libro.titulo?.replace("+", " ") ?: "Libro sin título",
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            libroDetalles.autores.takeIf { it.isNotEmpty() }?.let {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.padding(Espacio.m), horizontalArrangement = Arrangement.spacedBy(Espacio.m)) {
+            if (detalles != null) PortadaLibro(detalles, Modifier.width(80.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                    Text(
+                        text = libro.titulo.orEmpty().replace("+", " "),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = formatPrecio(libro.precio?.times(cantidad), libro.moneda),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
-                    text = it.joinToString(", ").replace("+", " "),
-                    color = AppColors.grey
+                    text = detalles?.autores.orEmpty().joinToString(", "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = formatPrecio(libro.precio?.times(cantidad), libro.moneda),
-                color = AppColors.primary,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            SelectorDeCantidad(
-                cantidad = cantidad,
-                onIncrement = { onQuantityChange(cantidad + 1) },
-                onDecrement = { if (cantidad > 1) onQuantityChange(cantidad - 1) },
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Eliminar",
-                    tint = AppColors.error
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelectorDeCantidad(cantidad, onCantidad)
+                    TextButton(onClick = onEliminar) { Text("Quitar") }
+                }
             }
         }
     }
@@ -534,89 +285,19 @@ fun CarritoItem(
 
 //Aumenta o decrementa la contidad de libros en la cesta
 @Composable
-fun SelectorDeCantidad(
-    cantidad: Int,
-    onIncrement: () -> Unit,
-    onDecrement: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .border(1.dp, AppColors.greyBlue, RoundedCornerShape(4.dp))
-            .height(36.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onDecrement,
-            modifier = Modifier.size(36.dp)
-        ) {
-            Icon(Icons.Default.Delete, contentDescription = "Decrementar")
-        }
-
-        Text(
-            text = "$cantidad",
-            modifier = Modifier.width(32.dp),
-            textAlign = TextAlign.Center,
-        )
-
-        IconButton(
-            onClick = onIncrement,
-            modifier = Modifier.size(36.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Aumentar")
+private fun SelectorDeCantidad(cantidad: Int, onCantidad: (Int) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BotonCantidad("−", "Quitar una unidad", enabled = cantidad > 1) { onCantidad(cantidad - 1) }
+            Text("$cantidad", Modifier.widthIn(min = 24.dp), textAlign = TextAlign.Center)
+            BotonCantidad("+", "Añadir una unidad") { onCantidad(cantidad + 1) }
         }
     }
 }
 
-
 @Composable
-private fun CarritoVacio(navController: Navegator) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.ShoppingCart,
-            contentDescription = "Carrito vacío",
-            modifier = Modifier.size(80.dp),
-            tint = AppColors.lightGrey
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Tu carrito de LeafRead está vacío",
-            style = MaterialTheme.typography.h6,
-            color = AppColors.darkGrey,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Explora nuestros libros y encuentra tu próxima lectura favorita",
-            style = MaterialTheme.typography.body1,
-            color = AppColors.grey,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = { navController.navigateTo(AppRoutes.LibroLista) },
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = AppColors.primary,
-                contentColor = AppColors.white
-            ),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp)
-        ) {
-            Text("Ver catálogo")
-        }
+private fun BotonCantidad(signo: String, descripcion: String, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick, Modifier.size(40.dp).semantics { contentDescription = descripcion }, enabled) {
+        Text(signo, style = MaterialTheme.typography.titleMedium)
     }
 }

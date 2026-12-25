@@ -25,5 +25,6 @@ class SharedViewModel : dev.icerock.moko.mvvm.viewmodel.ViewModel(){
 
     fun limpiar(){
         _token.value = null
+        _isAdmin.value = false
     }
 }

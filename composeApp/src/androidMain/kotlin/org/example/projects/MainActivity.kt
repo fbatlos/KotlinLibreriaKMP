@@ -9,12 +9,18 @@ import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -54,6 +60,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LeafReadTheme {
+                val fondo = MaterialTheme.colorScheme.background
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = fondo.luminance() > 0.5f
+                        isAppearanceLightNavigationBars = fondo.luminance() > 0.5f
+                    }
+                    window.decorView.setBackgroundColor(fondo.toArgb())
+                }
                 val navController = rememberNavController()
                 val navigator = remember { Navigator(navController) }
                 NavigationHandleDeepLink.navigator = navigator
@@ -75,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(fondo)
                         .systemBarsPadding(),
                     content = { innerPadding ->
                         NavHost(
