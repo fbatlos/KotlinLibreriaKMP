@@ -1,25 +1,22 @@
-﻿// commonMain/src/commonMain/kotlin/your/package/theme/AppColors.kt
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import org.example.projects.theme.LeafReadLightColors
 
+/** Theme colors for the admin screens, which still use Material 2. New screens use MaterialTheme directly. */
 object AppColors {
-    // Neutral Colors
-    val black = LeafReadLightColors.onBackground
-    val darkGrey = LeafReadLightColors.onSurfaceVariant
-    val grey = LeafReadLightColors.onSurfaceVariant
-    val lightGrey = LeafReadLightColors.outlineVariant
-    val greyBlue = Color(0xFFABBED1)
-    val silver = LeafReadLightColors.background
-    val white = Color(0xFFFFFFFF)
+    val black: Color @Composable get() = MaterialTheme.colorScheme.onBackground
+    val darkGrey: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val grey: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val lightGrey: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+    val greyBlue: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+    val silver: Color @Composable get() = MaterialTheme.colorScheme.background
 
-    // Primary Colors
-    val primary = LeafReadLightColors.primary
-    val secondary = Color(0xFFA5D6A7)
-    val info = Color(0xFF219413)
+    /** Cards, and also the text on top of primary, error and warning. */
+    val white: Color @Composable get() = MaterialTheme.colorScheme.surface
 
-
-    // Action Colors
-    val warning = Color(0xFFFBC02D)
-    val error = LeafReadLightColors.error
-    val success = LeafReadLightColors.primary
+    val primary: Color @Composable get() = MaterialTheme.colorScheme.primary
+    val secondary: Color @Composable get() = MaterialTheme.colorScheme.secondaryContainer
+    val warning: Color @Composable get() = MaterialTheme.colorScheme.tertiary
+    val error: Color @Composable get() = MaterialTheme.colorScheme.error
+    val success: Color @Composable get() = MaterialTheme.colorScheme.primary
 }

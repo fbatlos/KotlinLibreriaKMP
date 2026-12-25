@@ -264,7 +264,10 @@ class AuthViewModel (
         _email.value = ""
         _contrasenia.value = ""
         _direcciones.value = mutableListOf()
+        _direccionSeleccionada.value = null
         _imagenUsuario.value = null
+        _idAvatarUsuario.value = null
+        _isLoginEnabled.value = false
     }
 
 

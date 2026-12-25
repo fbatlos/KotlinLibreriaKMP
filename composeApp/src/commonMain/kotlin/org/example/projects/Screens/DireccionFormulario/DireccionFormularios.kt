@@ -1,32 +1,25 @@
 package org.example.projects.Screens.DireccionFormulario
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Card
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.RadioButton
-import androidx.compose.material.RadioButtonDefaults
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.TextFieldDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,222 +28,137 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import org.example.projects.BaseDeDatos.model.Direccion
+import org.example.projects.Screens.CommonParts.BotonPrincipal
 import org.example.projects.ViewModel.AuthViewModel
+import org.example.projects.theme.Espacio
 
-//Formulario para direcciones
+private const val MAX_DIRECCIONES = 3
+
+fun Direccion.enUnaLinea() = "$calle $num, $municipio, $provincia"
+
+/** List of addresses and, from it, the form to add a new one. */
 @Composable
-fun FormularioDireccion(
-    onSave: (Direccion) -> Unit,
-    onCancel: () -> Unit
-) {
+fun DialogosDireccion(authViewModel: AuthViewModel, onCerrar: () -> Unit) {
+    var anadiendo by remember { mutableStateOf(false) }
+    if (anadiendo) {
+        DialogoNuevaDireccion(
+            onGuardar = {
+                authViewModel.addDireccion(it)
+                anadiendo = false
+            },
+            onCancelar = { anadiendo = false }
+        )
+    } else {
+        DialogoDirecciones(authViewModel, onCerrar, onNueva = { anadiendo = true })
+    }
+}
+
+@Composable
+private fun DialogoNuevaDireccion(onGuardar: (Direccion) -> Unit, onCancelar: () -> Unit) {
     var calle by remember { mutableStateOf("") }
     var num by remember { mutableStateOf("") }
     var municipio by remember { mutableStateOf("") }
     var provincia by remember { mutableStateOf("") }
 
-    val textFieldColors = TextFieldDefaults.outlinedTextFieldColors(
-        focusedBorderColor = AppColors.primary,
-        unfocusedBorderColor = AppColors.primary.copy(alpha = 0.6f),
-        cursorColor = AppColors.primary,
-        focusedLabelColor = AppColors.primary,
-        textColor = MaterialTheme.colors.onSurface
-    )
-
-    Column(
-        modifier = Modifier
-            .padding(24.dp)
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            "Añadir dirección de envío",
-            style = MaterialTheme.typography.h6,
-            color = AppColors.primary
-        )
-
-        OutlinedTextField(
-            value = calle,
-            onValueChange = { calle = it },
-            label = { Text("Calle", color = AppColors.primary) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = textFieldColors
-        )
-
-        OutlinedTextField(
-            value = num,
-            onValueChange = { input ->
-                // Solo permitir números
-                if (input.all { it.isDigit() } && input.length <= 3) num = input
-            },
-            label = { Text("Número", color = AppColors.primary) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions.Default.copy(
-                keyboardType = KeyboardType.Number
-            ),
-            colors = textFieldColors
-        )
-
-        OutlinedTextField(
-            value = municipio,
-            onValueChange = { municipio = it },
-            label = { Text("Municipio", color = AppColors.primary) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = textFieldColors
-        )
-
-        OutlinedTextField(
-            value = provincia,
-            onValueChange = { provincia = it },
-            label = { Text("Provincia", color = AppColors.primary) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = textFieldColors
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = onCancel) {
-                Text("Cancelar", color = AppColors.error)
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Button(
-                onClick = {
-                    onSave(Direccion(calle, num, municipio, provincia))
-                },
-                enabled = listOf(calle, num, municipio, provincia).all { it.isNotBlank() },
-                colors = ButtonDefaults.buttonColors(backgroundColor = AppColors.primary)
-            ) {
-                Text("Guardar", color = Color.White)
-            }
-        }
-    }
-}
-
-//Dialog de direcciones para añadir una o eliminar.
-@Composable
-fun DialogoDirecciones(
-    authViewModel: AuthViewModel,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-    onAddNew: () -> Unit
-) {
-    val direcciones by authViewModel.direcciones.collectAsState()
-    val direccionSeleccionada by authViewModel.direccionSeleccionada.collectAsState()
-
     AlertDialog(
-        onDismissRequest = onCancel,
-        title = {
-            Text(
-                "Selecciona dirección de envío",
-                style = MaterialTheme.typography.h6,
-                color = AppColors.primary
-            )
-        },
+        onDismissRequest = onCancelar,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Nueva dirección") },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (direcciones.isEmpty()) {
-                    Text("No tienes direcciones registradas. Añade una para continuar.")
-                } else {
-                    Spacer(Modifier.height(4.dp))
-
-                    direcciones.forEach { direccion ->
-                        Card(
-                            elevation = 4.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            backgroundColor = if (direccion == direccionSeleccionada)
-                                AppColors.primary.copy(alpha = 0.05f)
-                            else
-                                MaterialTheme.colors.surface,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    authViewModel.seleccionarDireccion(direccion)
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = direccion == direccionSeleccionada,
-                                    onClick = { authViewModel.seleccionarDireccion(direccion) },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = AppColors.primary
-                                    )
-                                )
-                                Column(
-                                    modifier = Modifier
-                                        .padding(start = 12.dp)
-                                        .weight(1f)
-                                ) {
-                                    Text(
-                                        "${direccion.calle} ${direccion.num}",
-                                        style = MaterialTheme.typography.subtitle1,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text("${direccion.municipio}, ${direccion.provincia}")
-                                }
-
-                                IconButton(onClick = {
-                                    authViewModel.deleteDireccion(direccion)
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = "Eliminar",
-                                        tint = AppColors.error
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (direcciones.size < 3) {
-                    Button(
-                        onClick = onAddNew,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(backgroundColor = AppColors.primary)
-                    ) {
-                        Text("Añadir nueva dirección", color = Color.White)
-                    }
-                } else {
-                    Text(
-                        "Máximo de 3 direcciones alcanzado.",
-                        color = AppColors.error,
-                        style = MaterialTheme.typography.body2
-                    )
-                }
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Espacio.s)) {
+                Campo("Calle", calle) { calle = it }
+                Campo("Número", num, KeyboardType.Number) { if (it.length <= 3 && it.all(Char::isDigit)) num = it }
+                Campo("Municipio", municipio) { municipio = it }
+                Campo("Provincia", provincia) { provincia = it }
             }
         },
         confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = direccionSeleccionada != null,
-                colors = ButtonDefaults.buttonColors(backgroundColor = AppColors.primary)
-            ) {
-                Text("Confirmar", color = Color.White)
-            }
+            BotonPrincipal(
+                texto = "Guardar",
+                onClick = { onGuardar(Direccion(calle, num, municipio, provincia)) },
+                enabled = listOf(calle, num, municipio, provincia).all { it.isNotBlank() }
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onCancel) {
-                Text("Cancelar", color = AppColors.error)
-            }
-        }
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
     )
 }
 
+@Composable
+private fun Campo(
+    etiqueta: String,
+    valor: String,
+    teclado: KeyboardType = KeyboardType.Text,
+    onCambio: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onCambio,
+        label = { Text(etiqueta) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = teclado),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
 
+@Composable
+private fun DialogoDirecciones(authViewModel: AuthViewModel, onCerrar: () -> Unit, onNueva: () -> Unit) {
+    val direcciones by authViewModel.direcciones.collectAsState()
+    val seleccionada by authViewModel.direccionSeleccionada.collectAsState()
+
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Direcciones de envío") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Espacio.s)) {
+                if (direcciones.isEmpty()) Text("Añade una dirección para recibir tus pedidos.")
+                direcciones.forEach { direccion ->
+                    FilaDireccion(
+                        direccion = direccion,
+                        seleccionada = direccion == seleccionada,
+                        onSeleccionar = { authViewModel.seleccionarDireccion(direccion) },
+                        onEliminar = { authViewModel.deleteDireccion(direccion) }
+                    )
+                }
+                if (direcciones.size < MAX_DIRECCIONES) {
+                    OutlinedButton(onNueva, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                        Text("Añadir dirección")
+                    }
+                } else {
+                    Text("Puedes guardar hasta $MAX_DIRECCIONES direcciones.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Listo") } }
+    )
+}
+
+@Composable
+private fun FilaDireccion(
+    direccion: Direccion,
+    seleccionada: Boolean,
+    onSeleccionar: () -> Unit,
+    onEliminar: () -> Unit
+) {
+    val colores = MaterialTheme.colorScheme
+    Surface(
+        onClick = onSeleccionar,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (seleccionada) colores.primaryContainer else colores.surfaceVariant,
+        contentColor = if (seleccionada) colores.onPrimaryContainer else colores.onSurface
+    ) {
+        Row(Modifier.padding(Espacio.s), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = seleccionada, onClick = onSeleccionar)
+            Column(Modifier.weight(1f)) {
+                Text("${direccion.calle} ${direccion.num}", fontWeight = FontWeight.SemiBold)
+                Text("${direccion.municipio}, ${direccion.provincia}", style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onClick = onEliminar) { Icon(Icons.Default.Delete, contentDescription = "Eliminar dirección") }
+        }
+    }
+}

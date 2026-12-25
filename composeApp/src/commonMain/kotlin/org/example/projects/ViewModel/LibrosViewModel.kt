@@ -193,6 +193,7 @@ class LibrosViewModel (
 
     fun limpiar(){
         _librosFavoritos.value = emptyList()
+        _misValoraciones.value = null
         _query.value = ""
     }
 }

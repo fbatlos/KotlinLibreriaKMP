@@ -1,11 +1,9 @@
 package org.example.projects.theme
 
-import AppColors
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** WCAG AA asks for at least 4.5:1 between text and its background. */
@@ -28,6 +26,13 @@ class ContrasteTest {
         comprobar("onTertiary", c.onTertiary, c.tertiary)
         comprobar("onError", c.onError, c.error)
         comprobar("primary sobre fondo", c.primary, c.background)
+        comprobar("onPrimaryContainer", c.onPrimaryContainer, c.primaryContainer)
+        comprobar("primary sobre tarjeta", c.primary, c.surface)
+        comprobar("error sobre fondo", c.error, c.background)
+        comprobar("error sobre tarjeta", c.error, c.surface)
+        comprobar("tertiary sobre tarjeta", c.tertiary, c.surface)
+        comprobar("tarjeta sobre primary", c.surface, c.primary)
+        comprobar("onSurfaceVariant sobre fondo", c.onSurfaceVariant, c.background)
         comprobar("tertiary sobre fondo", c.tertiary, c.background)
     }
 
@@ -36,14 +41,4 @@ class ContrasteTest {
 
     @Test
     fun temaOscuroSeLee() = comprobar(LeafReadDarkColors)
-
-    @Test
-    fun lasPantallasSinMigrarUsanLosColoresDelTema() {
-        assertEquals(LeafReadLightColors.primary, AppColors.primary)
-        assertEquals(LeafReadLightColors.background, AppColors.silver)
-        assertEquals(LeafReadLightColors.error, AppColors.error)
-    }
-
-    @Test
-    fun elBotonDeInicioDeSesionSeLee() = comprobar("primary sobre warning", AppColors.primary, AppColors.warning)
 }

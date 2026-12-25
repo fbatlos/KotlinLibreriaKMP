@@ -71,11 +71,10 @@ private fun ColorScheme.toMaterial2(oscuro: Boolean) = Colors(
 )
 
 /**
- * Applies the same look to Material 3 and to the screens still on Material 2.
- * Dark mode stays off until every screen takes its colors from the theme instead of AppColors.
+ * Applies the same look to Material 3 and to the admin screens, still on Material 2.
  */
 @Composable
-fun LeafReadTheme(oscuro: Boolean = false, content: @Composable () -> Unit) {
+fun LeafReadTheme(oscuro: Boolean = Apariencia.oscuro, content: @Composable () -> Unit) {
     val colores = if (oscuro) LeafReadDarkColors else LeafReadLightColors
     MaterialTheme(colorScheme = colores, shapes = Esquinas, typography = Letras) {
         Material2Theme(
