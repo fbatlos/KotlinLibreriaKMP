@@ -1,5 +1,6 @@
 ﻿package org.example.projects.Screens
 
+import org.example.projects.theme.formatPrecio
 import AppColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -391,7 +392,7 @@ private fun ResumenCompra(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Subtotal:")
-                Text("${"%.2f".format(total)}€", fontWeight = FontWeight.Bold)
+                Text(formatPrecio(total), fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -402,7 +403,7 @@ private fun ResumenCompra(
             ) {
                 Text("Envío:")
                 Text(
-                    text = if (total > 50) "Gratis" else "5.99€",
+                    text = if (total > 50) "Gratis" else formatPrecio(5.99),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -419,7 +420,7 @@ private fun ResumenCompra(
             ) {
                 Text("Total:", style = MaterialTheme.typography.h6)
                 Text(
-                    text = "${"%.2f".format(if (total > 50) total else total + 5.99)}€",
+                    text = formatPrecio(if (total > 50) total else total + 5.99),
                     style = MaterialTheme.typography.h6,
                     color = AppColors.primary,
                     fontWeight = FontWeight.Bold
@@ -501,7 +502,7 @@ fun CarritoItem(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "${"%.2f".format((libro.precio?.toDouble() ?: 0.0) * cantidad)}€",
+                text = formatPrecio(libro.precio?.times(cantidad), libro.moneda),
                 color = AppColors.primary,
                 fontWeight = FontWeight.Bold
             )

@@ -1,6 +1,6 @@
 package org.example.projects
 
-import androidx.compose.material.MaterialTheme
+import org.example.projects.theme.LeafReadTheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -49,7 +49,7 @@ fun main() = application {
 
 
     Window(onCloseRequest = ::exitApplication, title = "LeafRead" , icon = BitmapPainter(useResource("logo_libreria.png", ::loadImageBitmap))) {
-        MaterialTheme {
+        LeafReadTheme {
             when (val currentScreen = navigator.getCurrentRoute()) {
                 is AppRoutes.Login -> LoginScreen(
                     modifier = Modifier,

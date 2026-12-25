@@ -1,5 +1,7 @@
 ﻿package org.example.projects.Screens.LibrosMostrar
 
+import org.example.projects.theme.formatValoracion
+import org.example.projects.theme.formatPrecio
 import AppColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +105,7 @@ fun TarjetaLibro(
 
                 // Precio
                 Text(
-                    text = "${libro.precio ?: "N/A"} ${libro.moneda ?: ""}",
+                    text = formatPrecio(libro.precio, libro.moneda),
                     fontSize = 13.sp,
                     color = Color.DarkGray,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -140,20 +142,22 @@ fun TarjetaLibro(
         }
 
         // Valoración media justo al lado arriba izquierda
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 5.dp)
-                .offset(x = (6).dp, y = (-6).dp)
-                .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = libro.valoracionMedia.toString() + " ⭐",
-                fontSize = 11.sp,
-                color = AppColors.primary,
-                fontWeight = FontWeight.Bold
-            )
+        formatValoracion(libro.valoracionMedia)?.let { valoracion ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 5.dp)
+                    .offset(x = (6).dp, y = (-6).dp)
+                    .background(Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = valoracion,
+                    fontSize = 11.sp,
+                    color = AppColors.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

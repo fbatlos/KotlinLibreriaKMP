@@ -1,5 +1,6 @@
 package org.example.projects
 
+import org.example.projects.theme.LeafReadTheme
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -18,7 +19,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import org.example.projects.Screens.LibrosScreen
-import androidx.compose.material.MaterialTheme
 import org.example.projects.NavController.AppRoutes
 import org.example.projects.NavController.NavigationHandleDeepLink
 import org.example.projects.NavController.Navigator
@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         AppContextProvider.context = applicationContext
 
         setContent {
-            MaterialTheme {
+            LeafReadTheme {
                 val navController = rememberNavController()
                 val navigator = remember { Navigator(navController) }
                 NavigationHandleDeepLink.navigator = navigator
