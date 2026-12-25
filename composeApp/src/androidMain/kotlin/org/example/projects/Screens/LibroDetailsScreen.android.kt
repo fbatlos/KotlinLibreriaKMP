@@ -1,4 +1,4 @@
-﻿package org.example.projects.Screens
+package org.example.projects.Screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +31,10 @@ actual fun ImagenLibroDetails(url: String?, contentDescription: String?,modifier
             .allowHardware(false)
             .crossfade(500)
             .build(),
-        contentDescription = "Portada del libro",
+        contentDescription = contentDescription,
         modifier = modifier
             .clip(RoundedCornerShape(8.dp)),
-        contentScale = ContentScale.FillWidth,
+        contentScale = ContentScale.Crop,
         filterQuality = FilterQuality.High
     )
 }
